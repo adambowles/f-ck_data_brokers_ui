@@ -7,12 +7,15 @@ The workflow lives in `.github/workflows/docker-publish.yml`.
 - Pushes to `main`
 - Tags matching `v*`
 - Pull requests
+- Manual runs from the **Actions** tab
+
+Enable GitHub Actions in the fork before merging. If the merge has already happened, select **Actions → Tests and publish Docker image → Run workflow**, choose `main` and run it to publish `latest`. Pull requests and manual runs on other refs only build and test.
 
 ## Jobs
 
 ### `tests`
 
-On each qualifying push or pull request, the job installs dependencies, runs preflight checks and runs the test suite.
+On each run, the job installs dependencies, runs preflight checks and runs the test suite.
 
 ```bash
 python -m pip install -r requirements.txt
@@ -26,9 +29,9 @@ The tests cover the upstream CLI, Flask API, security, persistence, backups, sch
 
 After the tests pass, the Docker job runs the following steps.
 
-- Log in to `ghcr.io` with `GITHUB_TOKEN` on pushes.
+- Log in to `ghcr.io` with `GITHUB_TOKEN` for publishing runs.
 - Generate metadata for `latest`, semantic versions, commit SHAs, branches and pull requests.
-- Build and publish `linux/amd64` and `linux/arm64` images on pushes to `main` or version tags.
+- Build and publish `linux/amd64` and `linux/arm64` images on pushes to `main`, version tags and manual runs on `main`.
 - Build `linux/amd64` without publishing on pull requests.
 - Use the GitHub Actions cache (`type=gha`).
 - Generate provenance and a software bill of materials (SBOM).
@@ -36,10 +39,10 @@ After the tests pass, the Docker job runs the following steps.
 
 The workflow signs the image digest after publishing. The registry stores the signature alongside the image.
 
-The workflow targets the following image.
+The workflow lowercases `GITHUB_REPOSITORY` and uses the resulting GHCR path for both Docker tags and cosign. In this fork the path is
 
 ```text
-ghcr.io/lolo1580/f-ck_data_brokers_ui
+ghcr.io/adambowles/f-ck_data_brokers_ui
 ```
 
 ## Use the published image
@@ -56,8 +59,8 @@ Public packages can be pulled anonymously. For private packages, run `docker log
 ## Verify the signature
 
 ```bash
-cosign verify ghcr.io/lolo1580/f-ck_data_brokers_ui:latest \
-  --certificate-identity-regexp '^https://github.com/lolo1580/f-ck_data_brokers_UI/.github/workflows/docker-publish.yml@refs/(heads/main|tags/v.*)$' \
+cosign verify ghcr.io/adambowles/f-ck_data_brokers_ui:latest \
+  --certificate-identity-regexp '^https://github\.com/adambowles/f-ck_data_brokers_ui/\.github/workflows/docker-publish\.yml@refs/(heads/main|tags/v.*)$' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
@@ -66,8 +69,8 @@ If you don’t have cosign installed, run it in Docker.
 
 ```bash
 docker run --rm ghcr.io/sigstore/cosign/cosign:latest verify \
-  ghcr.io/lolo1580/f-ck_data_brokers_ui:latest \
-  --certificate-identity-regexp '^https://github.com/lolo1580/f-ck_data_brokers_UI/.github/workflows/docker-publish.yml@refs/(heads/main|tags/v.*)$' \
+  ghcr.io/adambowles/f-ck_data_brokers_ui:latest \
+  --certificate-identity-regexp '^https://github\.com/adambowles/f-ck_data_brokers_ui/\.github/workflows/docker-publish\.yml@refs/(heads/main|tags/v.*)$' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 

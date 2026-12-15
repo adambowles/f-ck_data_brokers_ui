@@ -197,21 +197,21 @@ See [MCP.md](MCP.md) for details of all 17 tools.
 
 ```bash
 FDB_UI_TAG=1.0.0 docker compose up -d
-FDB_UI_IMAGE=ghcr.io/lolo1580/f-ck_data_brokers_ui@sha256:<digest> \
+FDB_UI_IMAGE='ghcr.io/adambowles/f-ck_data_brokers_ui@sha256:<digest>' \
   docker compose up -d
 ```
 
-`FDB_UI_IMAGE` replaces the full UI image reference. `FDB_UI_TAG` changes only the tag. To find the current digest, inspect the published image.
+Both Compose services use the same image. `FDB_UI_IMAGE` overrides the full reference, including the tag or digest. If unset, `FDB_UI_TAG` selects a tag and defaults to `latest`. To find the current digest, inspect the published image.
 
 ```bash
-docker buildx imagetools inspect ghcr.io/lolo1580/f-ck_data_brokers_ui:latest
+docker buildx imagetools inspect ghcr.io/adambowles/f-ck_data_brokers_ui:latest
 ```
 
 A digest pins the architecture list and prevents automatic updates. Change it manually to upgrade. CI signs each published image using keyless signing. See [CI.md](CI.md) for verification commands.
 
 ## GHCR publishing and CI
 
-The workflow in `.github/workflows/docker-publish.yml` tests pull requests, pushes to `main` and tags matching `v*`. On qualifying pushes, it targets `ghcr.io/lolo1580/f-ck_data_brokers_ui` with the following settings.
+The workflow in `.github/workflows/docker-publish.yml` tests pull requests, pushes to `main` and tags matching `v*`. On qualifying pushes and [manual runs on main](CI.md#triggers), it publishes to `ghcr.io/adambowles/f-ck_data_brokers_ui` with the following settings.
 
 - `latest` on the default branch
 - Semantic version tags such as `v1.2.3`
