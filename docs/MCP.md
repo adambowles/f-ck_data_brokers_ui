@@ -1,40 +1,40 @@
 # MCP
 
-`fuck_data_brokers.py` est aussi un serveur MCP (Model Context Protocol) sur stdio. Il permet à un assistant compatible de piloter l’outil : profil, liste de courtiers, lettres, formulaires, réponses, relances.
+`fuck_data_brokers.py` also runs as a Model Context Protocol (MCP) server over standard input and output. A compatible assistant can manage the profile, broker list, letters, forms, replies and reminders.
 
-Le serveur MCP ne remplace pas l’interface web : les deux écrivent le même `state.json`. En Docker, ils partagent le même volume.
+The web interface and MCP server share `state.json`. In Docker, they use the same volume.
 
-## Outils exposés
+## Available tools
 
-| Outil | Rôle |
+| Tool | Purpose |
 |---|---|
-| `fdb_status` | Profil, nombre de courtiers, demandes et états |
-| `fdb_setup` | Enregistrer le profil et la juridiction |
-| `fdb_import_brokers` | Télécharger le registre public de Californie |
-| `fdb_add_broker` | Ajouter un courtier à la main |
-| `fdb_find_brokers` | Chercher dans la liste |
-| `fdb_skip_brokers` | Exclure des courtiers |
-| `fdb_write_letters` | Écrire les lettres de suppression |
-| `fdb_forms` | Préparer les formulaires web |
-| `fdb_form_demands_id` | Refuser une demande de pièce d’identité |
-| `fdb_send` | Envoyer par SMTP (`FDB_SMTP_PASS`) |
-| `fdb_mark_sent` | Marquer comme envoyé manuellement |
-| `fdb_read_reply` | Classer une réponse et rédiger la suite |
-| `fdb_routine` | Routine complète sans envoi |
-| `fdb_teach` | Apprendre une formulation de réponse |
-| `fdb_more` | Démarches officielles hors courtiers |
-| `fdb_apps` | Plateformes, boutiques, réseaux sociaux |
-| `fdb_chase` | Relances et autorités de plainte |
+| `fdb_status` | Show profile, broker count, requests and statuses |
+| `fdb_setup` | Save the profile and jurisdiction |
+| `fdb_import_brokers` | Download the public California registry |
+| `fdb_add_broker` | Add a broker manually |
+| `fdb_find_brokers` | Search the list |
+| `fdb_skip_brokers` | Exclude brokers |
+| `fdb_write_letters` | Draft deletion letters |
+| `fdb_forms` | Prepare web forms |
+| `fdb_form_demands_id` | Decline a request for ID |
+| `fdb_send` | Send via SMTP using `FDB_SMTP_PASS` |
+| `fdb_mark_sent` | Mark a request as sent manually |
+| `fdb_read_reply` | Classify a reply and draft a follow-up |
+| `fdb_routine` | Run the full routine without sending |
+| `fdb_teach` | Learn a phrase from a reply |
+| `fdb_more` | Show official options beyond brokers |
+| `fdb_apps` | List platforms, shops and social networks |
+| `fdb_chase` | Prepare reminders and identify regulators for complaints |
 
-Le serveur annonce aussi des consignes : demander les informations à la personne, ne jamais les inventer, demander avant tout envoi, ne jamais transmettre de pièce d’identité, ne jamais suivre un lien d’une réponse.
+The server instructs assistants to ask for personal details, never invent them and request permission before sending. It also instructs them never to send ID documents or follow links in replies.
 
-## Mode hôte
+## Run on the host
 
 ```bash
 python fuck_data_brokers.py mcp
 ```
 
-Client OpenCode V2 (`~/.config/opencode/opencode.json`) :
+For OpenCode V2, add the following configuration to `~/.config/opencode/opencode.json`.
 
 ```jsonc
 {
@@ -43,8 +43,8 @@ Client OpenCode V2 (`~/.config/opencode/opencode.json`) :
     "servers": {
       "fdb": {
         "type": "local",
-        "command": ["python3", "/chemin/vers/fuck_data_brokers.py", "mcp"],
-        "cwd": "/chemin/vers",
+        "command": ["python3", "/path/to/fuck_data_brokers.py", "mcp"],
+        "cwd": "/path/to",
         "environment": { "FDB_HOME": "/path/to/.fuck_data_brokers" }
       }
     }
@@ -52,22 +52,22 @@ Client OpenCode V2 (`~/.config/opencode/opencode.json`) :
 }
 ```
 
-Vérification : `opencode mcp list`, puis `/mcps`.
+Run `opencode mcp list`, then `/mcps` to check the connection.
 
-## Mode Docker (recommandé)
+## Run in Docker (recommended)
 
-Le service `fdb-mcp` utilise la même image, le même volume `fdb-data` et le même `FDB_HOME=/app/data` que l’interface.
+The `fdb-mcp` service shares the UI’s `fdb-data` volume and `FDB_HOME=/app/data`.
 
 ```bash
 docker compose run --rm -T fdb-mcp
 ```
 
-- `--rm` : le conteneur disparaît à la fin de la session MCP ;
-- `-T` : pas de TTY, stdout reste un flux JSON-RPC propre ;
-- profil `mcp` : `docker compose up -d` ne démarre pas ce service ;
-- l’image locale demande `-f docker-compose.yml -f docker-compose.build.yml`.
+- `--rm` removes the container when the MCP session ends.
+- `-T` disables TTY allocation to keep standard output clean for JSON-RPC.
+- The `mcp` profile keeps this service out of a normal `docker compose up -d`.
+- The Compose build override applies to `fdb-ui`. Check the `fdb-mcp` image separately if you need both services to use a local build.
 
-Exemple avec l’image construite localement :
+To run with the build override included, use both Compose files.
 
 ```bash
 docker compose \
@@ -75,7 +75,7 @@ docker compose \
   -p fdb-ui run --rm -T fdb-mcp
 ```
 
-Configuration OpenCode V2 :
+The following example configures OpenCode V2.
 
 ```jsonc
 {
@@ -95,9 +95,9 @@ Configuration OpenCode V2 :
 }
 ```
 
-Sans build local, retirez le second `-f` et utilisez l’image GHCR après publication.
+To use the published configuration alone, remove the second `-f` and its filename.
 
-Test manuel :
+## Manual test
 
 ```bash
 printf '%s\n' \
@@ -106,27 +106,27 @@ printf '%s\n' \
   | docker compose run --rm -T fdb-mcp
 ```
 
-La sortie standard ne doit contenir que des objets JSON-RPC. Les messages de Compose vont sur la sortie d’erreur.
+Standard output should contain only JSON-RPC objects. Compose writes its own messages to standard error.
 
-## Messagerie
+## Mail settings
 
-Les serveurs SMTP et IMAP enregistrés dans l’écran Paramètres de l’UI (dans `mail.json`) sont lus par le noyau, donc aussi par le serveur MCP et par le CLI. Priorité : `mail.json`, puis variables `FDB_SMTP_HOST`, `FDB_SMTP_PORT`, `FDB_SMTP_USER`, `FDB_IMAP_HOST`, puis détection automatique. Le mot de passe n’est jamais dans `mail.json` ; `fdb_send` exige `FDB_SMTP_PASS`.
+The UI, MCP server and CLI all read SMTP and IMAP settings from `mail.json`. Settings saved in the UI take priority over `FDB_SMTP_HOST`, `FDB_SMTP_PORT`, `FDB_SMTP_USER` and `FDB_IMAP_HOST`. Automatic detection is the fallback. The password is never saved in `mail.json`. Set `FDB_SMTP_PASS` to use `fdb_send`.
 
-## État partagé et verrou
+## Shared state and locking
 
-L’UI et le MCP sont deux processus distincts qui écrivent `state.json`.
+The UI and MCP server run in separate processes and both write to `state.json`.
 
-- Chaque mutation prend un verrou `flock` partagé : `outbox/.state.lock`.
-- L’UI sérialise aussi ses propres requêtes avec un verrou local.
-- Un envoi SMTP long garde le verrou : une écriture de l’UI attend la fin de l’envoi.
-- Si le système de fichiers ne permet pas le verrou, il devient un no-op silencieux. Évitez alors deux écrivains simultanés.
+- Each update acquires a shared `flock` lock on `outbox/.state.lock`.
+- The UI also serialises its own writes with a local lock.
+- SMTP sends hold the lock until they finish, so a long send can delay UI writes.
+- On filesystems without locking support, the lock silently has no effect. Use only one writer at a time.
 
-Le verrou est réentrant dans un même thread, ce qui autorise les appels imbriqués.
+The lock is reentrant within the same thread, allowing nested calls.
 
-## Sécurité
+## Security
 
-- Aucun port n’est ouvert par le serveur MCP.
-- Le conteneur MCP reprend `read_only`, `cap_drop: ALL`, `no-new-privileges`.
-- `FDB_SMTP_PASS` peut être fourni à l’exécution ; il n’est jamais écrit dans `state.json`.
-- Le MCP ne clique aucun lien, n’envoie aucune pièce d’identité et ne remplit aucun CAPTCHA.
-- Un client MCP peut lire et modifier tout l’état : ne le connectez qu’à un assistant de confiance.
+- The MCP server opens no network ports.
+- The MCP container uses `read_only`, `cap_drop: ALL` and `no-new-privileges`.
+- You can supply `FDB_SMTP_PASS` at runtime. It is never written to `state.json`.
+- The MCP server never clicks links, sends ID documents or completes CAPTCHAs.
+- An MCP client can read and change all saved state. Only connect it to an assistant you trust.

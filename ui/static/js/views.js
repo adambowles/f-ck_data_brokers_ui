@@ -1,3 +1,4 @@
+import { formatMessage, translate } from './i18n.js';
 import { api, apiDownload } from './api.js';
 import {
   el, badge, button, card, field, alertBox, emptyState, spinner, toast,
@@ -28,7 +29,7 @@ function pageHead(title, subtitle, actions = []) {
 function profileLine(profile) {
   if (!profile) return 'Renseignez votre profil pour commencer.';
   const where = profile.where ? ' · ' + profile.where : '';
-  return profile.name + where + ' · ' + profile.law_label;
+  return profile.name + where + ' · ' + translate(profile.law_label);
 }
 
 function stateBadge(row) {
@@ -131,7 +132,7 @@ export async function dashboard(root, ctx) {
       el('thead', {}, el('tr', {}, el('th', {}, 'Référence'), el('th', {}, 'Courtier'), el('th', {}, 'État'), el('th', {}, 'Date'))),
       el('tbody', {}, data.recent.map((row) => el('tr', {},
         el('td', {}, requestRef(row.ref)),
-        el('td', {}, row.broker),
+        el('td', { translate: 'no' }, row.broker),
         el('td', {}, badge(row.state_label, row.state_tone)),
         el('td', { class: 'muted' }, row.date ? formatDate(row.date) : '—')))))) : emptyState('Aucune demande', 'Générez vos premières lettres pour commencer.', button('Générer', { kind: 'primary', onClick: () => openGenerateDialog(ctx) })));
   const note = el('p', { class: 'footnote' }, data.note);
@@ -165,10 +166,10 @@ export async function profile(root, ctx) {
       el('p', { class: 'eyebrow' }, 'Loi applicable'),
       el('h3', {}, selected.law_label),
       el('p', { class: 'muted' }, selected.law_name),
-      el('p', {}, el('strong', {}, 'Délai : '), selected.deadline_days + ' jours'),
+      el('p', {}, el('strong', {}, 'Délai : '), plural(selected.deadline_days, 'jour')),
       el('p', {}, el('strong', {}, 'Autorité : '), selected.regulator.label || 'aucune'),
-      selected.regulator.links && selected.regulator.links.length ? el('div', { class: 'copy-row' }, selected.regulator.links.map((url) => externalOrText(url, url))) : null,
-      selected.tip ? el('p', { class: 'note' }, selected.tip) : null);
+      selected.regulator.links && selected.regulator.links.length ? el('div', { class: 'copy-row' }, selected.regulator.links.map((url) => externalOrText(url, url))) : '',
+      selected.tip ? el('p', { class: 'note' }, selected.tip) : '');
   };
   place.addEventListener('change', renderLaw);
   renderLaw();
@@ -213,7 +214,7 @@ export async function profile(root, ctx) {
   root.replaceChildren(
     pageHead('Profil & juridiction', 'Le minimum légal, stocké uniquement dans state.json.', []),
     el('div', { class: 'two-col' }, form, el('div', { class: 'stack' }, privacy, note, tipList(data.tips) || '')),
-    data.warnings && data.warnings.length ? alertBox('warning', data.warnings.join(' ')) : '');
+    data.warnings && data.warnings.length ? alertBox('warning', data.warnings.map(translate).join(' ')) : '');
 }
 
 // ------------------------------------------------------------------ brokers
@@ -250,7 +251,7 @@ export async function brokers(root, ctx, params = { params: {} }) {
   const toolbar = el('div', { class: 'toolbar' }, search, el('div', { class: 'filters' }, source, kind, contact, status, sort));
   const setOptions = (select, rows, allLabel) => {
     const current = select.value;
-    select.replaceChildren(el('option', { value: '' }, allLabel), ...rows.map((row) => el('option', { value: row.value }, row.label + ' (' + row.count + ')')));
+    select.replaceChildren(el('option', { value: '' }, allLabel), ...rows.map((row) => el('option', { value: row.value }, translate(row.label) + ' (' + row.count + ')')));
     select.value = current;
   };
   const load = async () => {
@@ -273,7 +274,7 @@ export async function brokers(root, ctx, params = { params: {} }) {
     }
     const rows = data.items.map((item) => el('div', { class: 'broker-row' },
       el('div', { class: 'broker-main' },
-        el('div', { class: 'broker-title' }, el('strong', {}, item.name), badge(item.source_label, item.kind === 'platform' ? 'info' : 'neutral')),
+        el('div', { class: 'broker-title' }, el('strong', { translate: 'no' }, item.name), badge(item.source_label, item.kind === 'platform' ? 'info' : 'neutral')),
         el('div', { class: 'broker-meta' },
           item.email ? el('span', { class: 'mono' }, item.email) : el('span', { class: 'muted' }, item.form_url ? 'Formulaire seulement' : 'Aucun contact'),
           item.only && item.only.length ? badge('Limité : ' + item.only.join(', '), 'warning') : null,
@@ -340,10 +341,10 @@ export async function requests(root, ctx, params) {
     }
     listHost.replaceChildren(el('div', { class: 'list' }, data.items.map((row) => el('a', { class: 'request-row', href: '#/requests/' + encodeURIComponent(row.ref) },
       el('div', { class: 'request-main' },
-        el('div', { class: 'request-title' }, el('strong', {}, row.broker.name), el('span', { class: 'mono muted' }, row.ref)),
+        el('div', { class: 'request-title' }, el('strong', { translate: 'no' }, row.broker.name), el('span', { class: 'mono muted' }, row.ref)),
         el('div', { class: 'request-meta' }, stateBadge(row),
           row.pending_followup ? badge('Réponse en file', 'warning') : null,
-          row.due_date ? el('span', { class: 'muted' }, 'Échéance : ' + dueText(row.due_date, row.due_in_days)) : null)),
+          row.due_date ? el('span', { class: 'muted' }, 'Échéance : ', dueText(row.due_date, row.due_in_days)) : null)),
       el('div', { class: 'request-next' }, row.next_action.label, el('span', { class: 'chevron' }, '›'))))));
     pagerHost.replaceChildren(pager({ ...data, matching: data.matching }, { ...state, offset: data.offset, limit: data.limit }, async (offset) => { state.offset = offset; await load(); }));
   };
@@ -374,7 +375,7 @@ async function requestDetail(root, ctx, ref) {
   mailActions.push(copyButton('Copier la lettre', data.body || ''));
   const meta = el('div', { class: 'meta-grid' },
     metaItem('Loi', data.law_label),
-    metaItem('Délai', data.deadline_days + ' jours'),
+    metaItem('Délai', plural(data.deadline_days, 'jour')),
     metaItem('Envoyée le', data.sent_date ? formatDate(data.sent_date) : '—'),
     metaItem('Échéance', data.due_date ? dueText(data.due_date, data.due_in_days) : '—'),
     metaItem('Mise en demeure', data.notice_date ? formatDate(data.notice_date) : '—'),
@@ -387,7 +388,7 @@ async function requestDetail(root, ctx, ref) {
   if (data.via === 'form' && !data.broker.email) warnings.push("Ce courtier n'a pas d'adresse e-mail : une relance par e-mail est impossible. Vérifiez la page du formulaire et la procédure de plainte.");
   if (data.mailto && data.mailto.too_long) warnings.push("Cette lettre est trop longue pour certains clients mail. Utilisez « Copier la lettre » et collez-la dans votre message.");
   const bodyCard = card(
-    el('div', { class: 'card-head' }, el('h2', {}, data.subject || 'Lettre'), el('span', { class: 'muted small' }, data.ref)),
+    el('div', { class: 'card-head' }, el('h2', { translate: 'no' }, data.subject || translate('Lettre')), el('span', { class: 'muted small' }, data.ref)),
     mailActions.length ? el('div', { class: 'copy-row' }, mailActions) : null,
     el('pre', { class: 'pre letter' }, data.body || ''));
   const timeline = card(
@@ -399,7 +400,7 @@ async function requestDetail(root, ctx, ref) {
   const mail = data.mail && data.mail.length ? card(
     el('div', { class: 'card-head' }, el('h2', {}, 'Suivi en file')),
     el('div', { class: 'stack' }, data.mail.map((item) => el('div', { class: 'sub-card' },
-      el('div', { class: 'card-head' }, el('strong', {}, item.label_text), el('span', { class: 'muted small' }, item.subject)),
+      el('div', { class: 'card-head' }, el('strong', {}, item.label_text), el('span', { class: 'muted small', translate: 'no' }, item.subject)),
       el('div', { class: 'copy-row' }, copyButton('Copier', item.body || ''), item.mailto ? el('a', { class: 'btn small ghost', href: item.mailto.href }, 'Mail') : null,
         item.label !== 'request' ? button('Modifier', { small: true, kind: 'ghost', onClick: () => openEditMailDialog(ctx, item) }) : null,
         item.label !== 'request' ? button('Retirer', { small: true, kind: 'danger', onClick: () => removeMailItem(ctx, item) }) : null))))) : null;
@@ -409,7 +410,7 @@ async function requestDetail(root, ctx, ref) {
     el('p', { class: 'muted small' }, data.regulator.how),
     data.regulator.links && data.regulator.links.length ? el('div', { class: 'copy-row' }, data.regulator.links.map((url) => externalOrText(url, url))) : null) : null;
   root.replaceChildren(
-    pageHead(data.broker.name, data.broker.email || data.broker.form_url || 'Aucun contact', actions),
+    pageHead(el('span', { translate: 'no' }, data.broker.name), data.broker.email || data.broker.form_url || 'Aucun contact', actions),
     el('div', { class: 'detail-status' }, stateBadge(data), data.next_action ? badge(data.next_action.label, 'info') : null, data.pending_followup ? badge('Réponse en file', 'warning') : null),
     warnings.length ? el('div', { class: 'alerts' }, warnings.map((warning) => alertBox('warning', warning))) : '',
     card(meta),
@@ -483,10 +484,10 @@ function queueView(data, selected, ctx, render) {
     return el('section', { class: 'send-card' },
       el('div', { class: 'send-head' },
         el('label', { class: 'check' }, checkbox, el('span', {}, item.label_text)),
-        el('div', { class: 'send-meta' }, el('strong', {}, item.broker), el('span', { class: 'mono muted' }, item.to || 'destinataire absent'), el('span', { class: 'mono muted' }, item.ref))),
+        el('div', { class: 'send-meta' }, el('strong', { translate: 'no' }, item.broker), el('span', { class: 'mono muted' }, item.to || 'destinataire absent'), el('span', { class: 'mono muted' }, item.ref))),
       item.warning ? alertBox('warning', item.warning) : null,
       item.mailto && item.mailto.too_long ? alertBox('warning', 'Cette lettre est trop longue pour certains liens mail ; utilisez Copier la lettre.') : null,
-      item.request_state ? el('p', { class: 'muted small' }, 'État de la demande : ' + item.request_state_label) : null,
+      item.request_state ? el('p', { class: 'muted small' }, 'État de la demande : ', item.request_state_label) : null,
       el('div', { class: 'copy-row' },
         item.mailto ? el('a', { class: 'btn small primary', href: item.mailto.href }, 'Ouvrir dans mon mail') : null,
         item.gmail_url ? el('a', { class: 'btn small ghost', href: item.gmail_url, target: '_blank', rel: 'noopener noreferrer' }, 'Gmail') : null,
@@ -565,8 +566,8 @@ function smtpView(data, ctx, render, lastResult) {
         el('div', { class: 'card-head' }, el('h2', {}, 'Connexion à votre boîte'), el('span', { class: 'muted small' }, 'TLS vérifié')),
         el('p', { class: 'muted' }, "Le mot de passe d'application n'est jamais enregistré. Il est utilisé pour cette connexion puis oublié."),
         el('div', { class: 'form-grid' },
-          field('Expéditeur', el('input', { class: 'input', value: smtp.from || 'profil non renseigné', readonly: true })),
-          field('Serveur SMTP', el('input', { class: 'input', value: smtp.known ? smtp.host + ':' + smtp.port : 'inconnu', readonly: true })),
+          field('Expéditeur', el('input', { class: 'input', value: smtp.from || translate('profil non renseigné'), readonly: true })),
+          field('Serveur SMTP', el('input', { class: 'input', value: smtp.known ? smtp.host + ':' + smtp.port : translate('inconnu'), readonly: true })),
           field('Mot de passe d’application', password, smtp.known ? 'Gmail, Outlook, Yahoo, iCloud : créez un mot de passe d’application, pas votre mot de passe normal.' : "Fournisseur inconnu : relancez avec --smtp-host, ou utilisez la file mailto/Gmail."),
           field('Nombre de lettres initiales', limit, 'Les réponses et relances en file partent toujours toutes en premier.')),
         el('label', { class: 'check' }, confirm, el('span', {}, 'Je comprends que les lettres vont être envoyées à des courtiers depuis ma propre boîte.')),
@@ -574,7 +575,10 @@ function smtpView(data, ctx, render, lastResult) {
         resultHost),
       card(
         el('div', { class: 'card-head' }, el('h2', {}, 'Ce qui va partir')),
-        el('p', {}, plural(data.counts.followups, 'réponse/relance') + ' en premier, puis jusqu’à ' + (Number(limit.value) || 20) + ' lettre(s) initiale(s).'),
+        el('p', {}, formatMessage('{followups} en premier, puis jusqu’à {letters}.', {
+          followups: plural(data.counts.followups, 'réponse/relance'),
+          letters: plural(Number(limit.value) || 20, 'lettre initiale', 'lettres initiales'),
+        })),
         el('p', { class: 'muted small' }, 'Chaque message est enregistré dès que le serveur l’accepte. Une coupure ne provoque pas de second envoi. Comptez environ 2 secondes par message.'),
         smtp.help ? el('p', { class: 'note' }, smtp.help) : null,
         smtp.offline ? alertBox('info', 'Mode hors ligne : l’envoi SMTP est désactivé. Utilisez mailto, Gmail ou Copier.') : null)));
@@ -586,7 +590,10 @@ function sendResult(result) {
   return el('div', { class: result.ok ? 'success-box' : 'warning-box' },
     el('h3', {}, result.ok ? 'Envoi terminé' : (result.partial ? 'Envoi partiel' : 'Envoi interrompu')),
     result.error ? el('p', {}, result.error) : null,
-    el('p', {}, plural(result.sent ? result.sent.length : 0, 'message') + ' parti(s), ' + plural(result.remaining, 'élément') + ' restant(s).'),
+    el('p', {}, formatMessage('{sent} parti(s), {remaining} restant(s).', {
+      sent: plural(result.sent ? result.sent.length : 0, 'message'),
+      remaining: plural(result.remaining, 'élément'),
+    })),
     sent);
 }
 
@@ -614,7 +621,7 @@ export async function forms(root, ctx) {
     submitted.addEventListener('change', () => { mark.disabled = !submitted.checked; });
     return card(
       el('div', { class: 'card-head' },
-        el('div', {}, el('h2', {}, item.broker), el('p', { class: 'muted small' }, item.ref + ' · ' + item.state_label)),
+        el('div', {}, el('h2', { translate: 'no' }, item.broker), el('p', { class: 'muted small' }, item.ref + ' · ' + translate(item.state_label))),
         item.form_url ? el('a', { class: 'btn small primary', href: item.form_url, target: '_blank', rel: 'noopener noreferrer' }, 'Ouvrir leur page') : badge('Aucune page', 'warning')),
       el('p', { class: 'muted' }, 'Copiez uniquement les valeurs ci-dessous. Ne donnez ni adresse postale, ni date de naissance, ni pièce d’identité.'),
       el('div', { class: 'copy-row' }, item.copy_fields.map((fieldItem) => copyButton(fieldItem.label, fieldItem.value))),
@@ -638,7 +645,7 @@ async function openFormsGenerate(ctx) {
       { label: 'Annuler', kind: 'ghost' },
       { label: 'Générer', kind: 'primary', onClick: async () => {
         const result = await api('/api/forms/generate', { method: 'POST', body: { limit: Number(limit.value) || 10 } });
-        toast(plural(result.written, 'formulaire') + ' préparé(s).', 'success');
+        toast(formatMessage('{forms} préparé(s).', { forms: plural(result.written, 'formulaire') }), 'success');
         await ctx.refresh();
         return true;
       } },
@@ -678,7 +685,7 @@ function openGenerateDialog(ctx, defaults = {}) {
       } });
       preview.replaceChildren(
         el('p', {}, plural(result.counts.eligible, 'courtier éligible')),
-        result.items.length ? el('ul', { class: 'privacy-list' }, result.items.slice(0, 10).map((item) => el('li', {}, item.name + (item.email ? ' <' + item.email + '>' : ' (formulaire)')))) : el('p', { class: 'muted' }, 'Aucun courtier éligible avec ces critères.'));
+        result.items.length ? el('ul', { class: 'privacy-list' }, result.items.slice(0, 10).map((item) => el('li', {}, item.name + (item.email ? ' <' + item.email + '>' : translate(' (formulaire)'))))) : el('p', { class: 'muted' }, 'Aucun courtier éligible avec ces critères.'));
     } catch (error) { showError(errorHost, error); preview.replaceChildren(); }
   };
   forms.addEventListener('change', () => { if (forms.checked) everything.checked = false; });
@@ -705,7 +712,7 @@ function openGenerateDialog(ctx, defaults = {}) {
           forms: forms.checked,
           everything: everything.checked,
         } });
-        toast(plural(result.written, 'lettre') + ' générée(s).', result.written ? 'success' : 'info');
+        toast(formatMessage('{letters} générée(s).', { letters: plural(result.written, 'lettre') }), result.written ? 'success' : 'info');
         if (result.written) {
           ctx.navigate(result.forms ? '#/forms' : '#/requests?state=draft');
         }
@@ -734,7 +741,7 @@ function openRoutineDialog(ctx) {
       { label: 'Lancer', kind: 'primary', busyLabel: 'Routine en cours…', onClick: async () => {
         const result = await api('/api/routine', { method: 'POST', body: { limit: Number(limit.value) || 20 } });
         toast('Routine terminée : ' + plural(result.letters_written, 'lettre') + ', ' + plural(result.reminders_written, 'relance') + '.', 'success');
-        if (result.notes && result.notes.length) toast(result.notes.join(' '), 'info', 7000);
+        if (result.notes && result.notes.length) toast(result.notes.map(translate).join(' '), 'info', 7000);
         await ctx.refresh();
         return true;
       } },
@@ -773,7 +780,7 @@ function openImportDialog(ctx) {
     try {
       const result = await api('/api/brokers/import', { method: 'POST', body: { mode } });
       report.replaceChildren(
-        el('p', { class: 'success-text' }, plural(result.new, 'nouveau courtier') + ' ajouté(s).'),
+        el('p', { class: 'success-text' }, formatMessage('{brokers} ajouté(s).', { brokers: plural(result.new, 'nouveau courtier', 'nouveaux courtiers') })),
         el('div', { class: 'meta-grid' },
           metaItem('Source', result.from || '—'),
           metaItem('Dans la liste', result.in_registry),
@@ -821,7 +828,7 @@ function openEditMailDialog(ctx, item) {
   const body = el('textarea', { class: 'input textarea', rows: 14, value: item.body || '' });
   openModal({
     title: 'Modifier le suivi',
-    subtitle: (item.label_text || item.label) + ' · ' + (item.to || 'destinataire absent'),
+    subtitle: translate(item.label_text || item.label) + ' · ' + (item.to || translate('destinataire absent')),
     wide: true,
     body: el('div', { class: 'stack' },
       alertBox('warning', 'Cette modification remplace le texte du message dans la file. Elle ne change pas l’état de la demande ni les échéances déjà calculées.'),
@@ -896,7 +903,7 @@ export async function replies(root, ctx, params) {
   const text = el('textarea', { class: 'input textarea', rows: 9, placeholder: 'Collez ici la réponse complète du courtier, sujet compris…' });
   const refSelect = el('select', { class: 'input' },
     el('option', { value: '' }, 'Détecter automatiquement la référence'),
-    data.requests.map((item) => el('option', { value: item.ref, selected: item.ref === (params.params.ref || '') }, item.ref + ' · ' + item.broker + ' · ' + item.state_label)));
+    data.requests.map((item) => el('option', { value: item.ref, selected: item.ref === (params.params.ref || '') }, item.ref + ' · ' + item.broker + ' · ' + translate(item.state_label))));
   const resultHost = el('div', { class: 'stack' });
   const classifyButton = button('Analyser', { kind: 'primary', onClick: async () => {
     resultHost.replaceChildren(spinner('Classification…'));
@@ -912,7 +919,7 @@ export async function replies(root, ctx, params) {
   const history = card(
     el('div', { class: 'card-head' }, el('h2', {}, 'Demandes répondues')),
     data.requests.length ? el('div', { class: 'list' }, data.requests.slice(0, 20).map((item) => el('a', { class: 'request-row', href: '#/requests/' + encodeURIComponent(item.ref) },
-      el('div', { class: 'request-main' }, el('strong', {}, item.broker), el('span', { class: 'mono muted' }, item.ref)),
+      el('div', { class: 'request-main' }, el('strong', { translate: 'no' }, item.broker), el('span', { class: 'mono muted' }, item.ref)),
       badge(item.state_label, item.state_tone)))) : el('p', { class: 'muted' }, 'Aucune demande envoyée pour l’instant.'));
   root.append(el('div', { class: 'two-col' }, el('div', { class: 'stack' }, form, resultHost), el('div', { class: 'stack' }, history, card(
     el('h2', {}, 'Rappels'),
@@ -1017,7 +1024,7 @@ async function inboxPanel(ctx) {
       const result = await api('/api/inbox', { method: 'POST', body: { password: password.value, confirm: true } });
       password.value = '';
       resultHost.replaceChildren(inboxResults(result, ctx));
-      toast(result.counts.messages ? plural(result.counts.messages, 'message') + ' traité(s).' : 'Aucune nouvelle réponse.', 'success');
+      toast(result.counts.messages ? formatMessage('{messages} traité(s).', { messages: plural(result.counts.messages, 'message') }) : 'Aucune nouvelle réponse.', 'success');
     } catch (error) {
       showError(resultHost, error);
       toast(errorText(error), 'error');
@@ -1027,7 +1034,10 @@ async function inboxPanel(ctx) {
     }
   } });
   const setup = context.imap.known
-    ? el('p', { class: 'muted small' }, 'Serveur : ' + context.imap.host + ' · compte : ' + (context.imap.user || context.imap.from || 'profil non renseigné'))
+    ? el('p', { class: 'muted small' }, formatMessage('Serveur : {server} · compte : {account}', {
+      server: context.imap.host,
+      account: context.imap.user || context.imap.from || translate('profil non renseigné'),
+    }))
     : alertBox('warning', "Aucun serveur IMAP connu. Relancez l'interface avec --imap-host, ou utilisez l'onglet Analyser une réponse.");
   return el('div', { class: 'stack' },
     card(
@@ -1044,12 +1054,15 @@ async function inboxPanel(ctx) {
 function inboxResults(result, ctx) {
   if (!result.messages.length) return emptyState('Aucune nouvelle réponse', 'La boîte a été lue ; aucun message portant une référence connue n’a été trouvé.');
   return el('div', { class: 'stack' },
-    el('p', { class: 'muted small' }, plural(result.counts.messages, 'message') + ' traité(s), ' + plural(result.counts.answers, 'réponse') + ' préparée(s).'),
+    el('p', { class: 'muted small' }, formatMessage('{messages} traité(s), {replies} préparée(s).', {
+      messages: plural(result.counts.messages, 'message'),
+      replies: plural(result.counts.answers, 'réponse'),
+    })),
     result.messages.map((message) => {
       const answer = message.answer;
       return card(
         el('div', { class: 'card-head' },
-          el('div', {}, el('h2', {}, message.broker || 'Expéditeur inconnu'), el('p', { class: 'muted small' }, [message.ref, message.kind_label].filter(Boolean).join(' · '))),
+          el('div', {}, el('h2', { translate: 'no' }, message.broker || translate('Expéditeur inconnu')), el('p', { class: 'muted small' }, [message.ref, translate(message.kind_label)].filter(Boolean).join(' · '))),
           badge(message.kind_label, message.kind === 'stranger' ? 'warning' : 'info')),
         message.warning ? alertBox('warning', message.warning) : null,
         el('p', {}, message.meaning_fr || message.meaning || ''),
@@ -1057,7 +1070,7 @@ function inboxResults(result, ctx) {
         message.form_url ? el('p', {}, 'Formulaire demandé : ', el('a', { class: 'link', href: message.form_url, target: '_blank', rel: 'noopener noreferrer' }, message.form_url)) : null,
         answer ? el('div', { class: 'sub-card' },
           el('div', { class: 'card-head' }, el('strong', {}, 'Réponse préparée'), badge(answer.label_text || 'Suivi', 'info')),
-          el('p', { class: 'muted small' }, answer.subject || ''),
+          el('p', { class: 'muted small', translate: 'no' }, answer.subject || ''),
           el('div', { class: 'copy-row' },
             answer.mailto ? el('a', { class: 'btn small primary', href: answer.mailto.href }, 'Ouvrir dans mon mail') : null,
             answer.gmail_url ? el('a', { class: 'btn small ghost', href: answer.gmail_url, target: '_blank', rel: 'noopener noreferrer' }, 'Gmail') : null,
@@ -1096,7 +1109,7 @@ function chaseResult(result) {
   const reminders = result.reminders && result.reminders.length ? card(
     el('div', { class: 'card-head' }, el('h2', {}, 'Relances préparées'), badge(String(result.counts.reminders), 'warning')),
     el('div', { class: 'stack' }, result.reminders.map((item) => el('div', { class: 'sub-card' },
-      el('div', { class: 'card-head' }, el('strong', {}, item.broker), el('span', { class: 'mono muted' }, item.ref)),
+      el('div', { class: 'card-head' }, el('strong', { translate: 'no' }, item.broker), el('span', { class: 'mono muted' }, item.ref)),
       el('div', { class: 'copy-row' },
         item.mailto ? el('a', { class: 'btn small primary', href: item.mailto.href }, 'Mail') : null,
         item.gmail_url ? el('a', { class: 'btn small ghost', href: item.gmail_url, target: '_blank', rel: 'noopener noreferrer' }, 'Gmail') : null,
@@ -1105,16 +1118,18 @@ function chaseResult(result) {
   const complaints = result.complaints && result.complaints.length ? card(
     el('div', { class: 'card-head' }, el('h2', {}, 'Plaintes possibles'), badge(String(result.counts.complaints), 'danger')),
     el('div', { class: 'stack' }, result.complaints.map((item) => el('div', { class: 'sub-card' },
-      el('div', { class: 'card-head' }, el('strong', {}, item.broker), el('span', { class: 'mono muted' }, item.ref), item.manual ? badge('À faire manuellement', 'warning') : null),
+      el('div', { class: 'card-head' }, el('strong', { translate: 'no' }, item.broker), el('span', { class: 'mono muted' }, item.ref), item.manual ? badge('À faire manuellement', 'warning') : null),
       el('p', {}, item.why_fr || item.why),
-      el('p', { class: 'muted small' }, 'Autorité : ' + (item.regulator_label || item.regulator)),
+      el('p', { class: 'muted small' }, 'Autorité : ', item.regulator_label || item.regulator),
       el('p', { class: 'muted small' }, item.how),
-      el('p', { class: 'muted small' }, 'À joindre : ' + item.include),
+      el('p', { class: 'muted small' }, 'À joindre : ', item.include),
       item.links && item.links.length ? el('div', { class: 'copy-row' }, item.links.map((url) => externalOrText(url, url))) : null)))) : null;
   return el('div', { class: 'stack' },
     reminders || '',
     complaints || '',
-    result.suppressed_no_email ? alertBox('info', plural(result.suppressed_no_email, 'demande sans e-mail') + ' ne peut pas recevoir de relance. Utilisez la page du formulaire et la procédure de plainte.') : '',
+    result.suppressed_no_email ? alertBox('info', formatMessage(
+      '{requests} ne peut pas recevoir de relance. Utilisez la page du formulaire et la procédure de plainte.',
+      { requests: plural(result.suppressed_no_email, 'demande sans e-mail', 'demandes sans e-mail') })) : '',
     el('p', { class: 'muted small' }, result.note || ''));
 }
 
@@ -1134,7 +1149,13 @@ function mailSettingsCard(mail, ctx) {
   const port = el('input', { class: 'input', name: 'smtp_port', type: 'number', min: '1', max: '65535', value: mail.settings.smtp_port || '', placeholder: String(mail.defaults.smtp_port || 587) });
   const user = el('input', { class: 'input', name: 'smtp_user', value: mail.settings.smtp_user || '', placeholder: mail.defaults.smtp_user || 'vous@example.com', autocomplete: 'off', spellcheck: 'false' });
   const imap = el('input', { class: 'input', name: 'imap_host', value: mail.settings.imap_host || '', placeholder: mail.defaults.imap_host || 'imap.example.com', autocomplete: 'off', spellcheck: 'false' });
-  const effective = mail.effective;
+  const inUse = (key) => {
+    if (!mail.effective[key]) return translate('non configuré');
+    return formatMessage('Effectif : {value} · {source}', {
+      value: mail.effective[key],
+      source: translate(mailSourceLabel(mail.sources[key])),
+    });
+  };
   const save = button('Enregistrer', { kind: 'primary', onClick: async () => {
     try {
       await api('/api/settings/mail', { method: 'PUT', body: {
@@ -1158,12 +1179,12 @@ function mailSettingsCard(mail, ctx) {
     el('div', { class: 'card-head' }, el('h2', {}, 'Messagerie'),
       badge(mail.password_environment ? 'Mot de passe dans l’environnement' : 'Mot de passe non stocké',
         mail.password_environment ? 'success' : 'neutral')),
-    el('p', { class: 'muted small' }, 'Enregistré dans ' + mail.file + ' (droits 0600) et utilisé aussi par le CLI et le serveur MCP. Le mot de passe d’application n’est jamais enregistré : il est demandé à chaque envoi, ou lu dans FDB_SMTP_PASS.'),
+    el('p', { class: 'muted small' }, formatMessage('Enregistré dans {file} (droits 0600) et utilisé aussi par le CLI et le serveur MCP. Le mot de passe d’application n’est jamais enregistré : il est demandé à chaque envoi, ou lu dans FDB_SMTP_PASS.', { file: mail.file })),
     el('div', { class: 'form-grid' },
-      field('Serveur SMTP', host, 'Effectif : ' + (effective.smtp_host || 'non configuré') + ' · ' + mailSourceLabel(mail.sources.smtp_host)),
-      field('Port SMTP', port, 'Effectif : ' + effective.smtp_port + ' · ' + mailSourceLabel(mail.sources.smtp_port)),
-      field('Utilisateur SMTP', user, 'Effectif : ' + (effective.smtp_user || '—') + ' · ' + mailSourceLabel(mail.sources.smtp_user)),
-      field('Serveur IMAP', imap, 'Effectif : ' + (effective.imap_host || 'non configuré') + ' · ' + mailSourceLabel(mail.sources.imap_host))),
+      field('Serveur SMTP', host, inUse('smtp_host')),
+      field('Port SMTP', port, inUse('smtp_port')),
+      field('Utilisateur SMTP', user, inUse('smtp_user')),
+      field('Serveur IMAP', imap, inUse('imap_host'))),
     el('div', { class: 'actions' }, save, reset),
     mail.offline ? alertBox('warning', 'Mode hors ligne : l’envoi SMTP et la lecture IMAP sont désactivés.') : null,
     mail.read_only ? alertBox('warning', 'Lecture seule : les réglages ne peuvent pas être modifiés.') : null);
@@ -1195,7 +1216,7 @@ export async function settings(root, ctx) {
     el('td', {}, String(source.brokers || '—')),
     el('td', {}, externalOrText(source.page, 'Page officielle'))));
   const rules = learned.state_rules.length ? el('div', { class: 'stack' }, learned.state_rules.map((rule) => el('div', { class: 'sub-card' },
-    el('div', { class: 'card-head' }, badge(rule.kind_label, 'info'), el('span', { class: 'mono' }, rule.phrase)),
+    el('div', { class: 'card-head' }, badge(rule.kind_label, 'info'), el('span', { class: 'mono', translate: 'no' }, rule.phrase)),
     copyButton('Copier la règle', rule.kind + ': ' + rule.phrase)))) : el('p', { class: 'muted' }, 'Aucune règle apprise pour l’instant.');
   root.replaceChildren(
     pageHead('Paramètres', 'Tout est local. Aucun envoi vers un service tiers par l’interface.', [backupButton, exportButton]),
@@ -1216,7 +1237,9 @@ export async function settings(root, ctx) {
         card(
           el('div', { class: 'card-head' }, el('h2', {}, 'Routine planifiée')),
           data.scheduler && data.scheduler.enabled
-            ? el('p', {}, 'Toutes les ' + data.scheduler.interval_seconds + ' secondes, jusqu’à ' + data.scheduler.limit + ' lettres. Aucun envoi.')
+            ? el('p', {}, formatMessage('Toutes les {seconds} secondes, jusqu’à {limit} lettres. Aucun envoi.', {
+              seconds: data.scheduler.interval_seconds, limit: data.scheduler.limit,
+            }))
             : el('p', { class: 'muted' }, 'Désactivée.'),
           el('p', { class: 'muted small' }, 'La routine rafraîchit la liste, écrit les prochaines lettres, prépare les formulaires et les relances, et régénère les pages CLI. Elle n’envoie aucun e-mail.')),
         card(
@@ -1236,10 +1259,10 @@ export async function settings(root, ctx) {
           el('div', { class: 'card-head' }, el('h2', {}, 'Confidentialité')),
           el('p', {}, 'Aucune télémétrie, aucun CDN, aucune police distante, aucun service d’analyse.'),
           el('ul', { class: 'privacy-list' },
-            el('li', {}, 'L’interface écoute uniquement sur 127.0.0.1.'),
-            el('li', {}, 'Le jeton d’accès est propre à ce lancement.'),
+            el('li', {}, 'Par défaut, Docker Compose publie l’interface sur 127.0.0.1.'),
+            el('li', {}, 'Gardez le jeton d’accès et l’URL complète confidentiels.'),
             el('li', {}, 'Les fichiers de sortie sont dans outbox, avec des permissions restrictives quand le système le permet.'),
-            el('li', {}, 'Le seul réseau est celui que vous déclenchez : registre public, SMTP, ou un lien externe.')),
+            el('li', {}, 'Le registre public peut être actualisé manuellement ou par la routine planifiée. Les envois SMTP, les lectures IMAP et les liens externes nécessitent votre intervention.')),
           el('div', { class: 'notice' }, 'Pour supprimer toutes vos données : arrêtez l’interface et supprimez le dossier indiqué ci-dessus. Aucune copie n’est conservée ailleurs par l’interface.')),
         card(
           el('div', { class: 'card-head' }, el('h2', {}, 'À propos')),

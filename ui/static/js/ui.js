@@ -259,9 +259,9 @@ export function dueText(date, days) {
   if (!date) return '—';
   const english = getLanguage() === 'en';
   if (days === null || days === undefined) return formatDate(date);
-  if (days < 0) return formatDate(date) + (english ? ' · ' + Math.abs(days) + ' days late' : ' · retard de ' + Math.abs(days) + ' j');
+  if (days < 0) return formatDate(date) + (english ? ' · ' + plural(Math.abs(days), 'jour') + ' late' : ' · retard de ' + Math.abs(days) + ' j');
   if (days === 0) return formatDate(date) + (english ? ' · today' : " · aujourd'hui");
-  return formatDate(date) + (english ? ' · in ' + days + ' days' : ' · dans ' + days + ' j');
+  return formatDate(date) + (english ? ' · in ' + plural(days, 'jour') : ' · dans ' + days + ' j');
 }
 
 export function externalLink(url, label) {

@@ -1,18 +1,18 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <meta name="description" content="Interface locale pour f*ck_data_brokers. Tout reste sur cet ordinateur.">
-  <title>f*ck_data_brokers — interface locale</title>
+  <meta name="description" content="Local interface for f*ck_data_brokers. Everything stays on this computer.">
+  <title>f*ck_data_brokers — local interface</title>
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
   <a class="skip-link" href="#main">Aller au contenu</a>
 
-  <div id="boot" class="boot-screen">
+  <div id="boot" class="boot-screen" hidden>
     <div class="boot-card">
       <p class="eyebrow">f*ck_data_brokers</p>
       <h1>Interface locale</h1>
@@ -61,7 +61,8 @@
 
   <div id="toasts" class="toasts" aria-live="polite" aria-atomic="false"></div>
   <noscript>
-    <div class="card">Cette interface a besoin de JavaScript local. Aucun script distant n’est utilisé.</div>
+    <div class="card" lang="en">This interface requires local JavaScript. No remote scripts are used.</div>
+    <div class="card" lang="fr">Cette interface a besoin de JavaScript local. Aucun script distant n’est utilisé.</div>
   </noscript>
   <script type="module" src="/static/js/app.js"></script>
 </body>
