@@ -235,7 +235,7 @@ def check_docker(results, skip):
         return
     results.ok('Dockerfile', 'base 3.12, non-root, healthcheck 8080')
     compose = file_text('docker-compose.yml')
-    expected = ('ghcr.io/lolo1580/f-ck_data_brokers_ui', '/app/data', 'FDB_SMTP_PASS', 'TZ', 'fdb-mcp')
+    expected = ('ghcr.io/adambowles/f-ck_data_brokers_ui', '/app/data', 'FDB_SMTP_PASS', 'TZ', 'fdb-mcp')
     for token in expected:
         if token not in compose:
             results.fail('docker-compose.yml', 'missing pattern: ' + token)
@@ -260,7 +260,9 @@ def shutil_which(name):
 def check_workflow(results):
     path = ROOT / '.github/workflows/docker-publish.yml'
     text = path.read_text(encoding='utf-8', errors='replace')
-    expected = ['ghcr.io/lolo1580/f-ck_data_brokers_ui', 'linux/amd64', 'linux/arm64',
+    expected = ['ghcr.io/${GITHUB_REPOSITORY,,}', 'images: ${{ steps.image.outputs.name }}',
+                'IMAGE: ${{ steps.image.outputs.name }}', '${IMAGE}@${DIGEST}',
+                'linux/amd64', 'linux/arm64',
                 'docker/build-push-action', 'GITHUB_TOKEN', 'packages: write', 'type=gha',
                 'id-token: write', 'cosign sign']
     missing = [token for token in expected if token not in text]

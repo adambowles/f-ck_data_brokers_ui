@@ -367,7 +367,13 @@ python scripts/preflight.py --json
 
 ## Docker (optional)
 
-The repository ships a small `python:3.12-slim` image published at `ghcr.io/lolo1580/f-ck_data_brokers_ui`, plus a Compose service.
+Compose defaults to `ghcr.io/adambowles/f-ck_data_brokers_ui:latest`. After the [publishing workflow](docs/CI.md) succeeds, existing deployments can switch to this fork by setting the full image reference in `.env`.
+
+```dotenv
+FDB_UI_IMAGE=ghcr.io/adambowles/f-ck_data_brokers_ui:latest
+```
+
+If the package is private, run `docker login ghcr.io` before pulling.
 
 ```bash
 docker compose pull
@@ -391,7 +397,7 @@ FDB_UI_AUTO_INTERVAL=604800   # seconds; 0 disables
 FDB_UI_AUTO_LIMIT=20
 FDB_UI_AUTO_INITIAL_DELAY=60
 TZ=UTC
-FDB_SMTP_PASS=<mot-de-passe-application>   # optional, read from the environment
+FDB_SMTP_PASS=<app-password>   # optional, read from the environment
 ```
 
 Run the CLI inside the same container and data volume with:

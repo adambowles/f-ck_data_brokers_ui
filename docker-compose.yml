@@ -1,6 +1,6 @@
 services:
   fdb-ui:
-    image: ${FDB_UI_IMAGE:-ghcr.io/lolo1580/f-ck_data_brokers_ui:${FDB_UI_TAG:-latest}}
+    image: &fdb-image ${FDB_UI_IMAGE:-ghcr.io/adambowles/f-ck_data_brokers_ui:${FDB_UI_TAG:-latest}}
     container_name: fdb-ui
 
     # The Flask app listens on 0.0.0.0:8080 inside its isolated container
@@ -51,7 +51,7 @@ services:
   # Start it on demand, never with `docker compose up`:
   #   docker compose run --rm -T fdb-mcp
   fdb-mcp:
-    image: ghcr.io/lolo1580/f-ck_data_brokers_ui:${FDB_UI_TAG:-latest}
+    image: *fdb-image
     profiles: ["mcp"]
     command: ["fuck_data_brokers.py", "mcp"]
     stdin_open: true
