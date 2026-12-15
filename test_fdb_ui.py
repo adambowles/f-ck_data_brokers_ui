@@ -120,9 +120,12 @@ class ServiceCase(unittest.TestCase):
         self.assertEqual(first['kind'], 'wants_id')
         self.assertEqual(first['request']['state'], 'answered')
         self.assertEqual(first['answer']['kind'], 'wants_id')
+        self.assertEqual(first['answer']['label_text'], fdb_ui_service.MAIL_LABELS['answer-wants_id'])
         second = self.service.apply_reply({'ref': ref, 'text': 'We still require your photo ID.'})
         self.assertEqual(second['request']['state'], 'refused')
         self.assertEqual(second['answer']['kind'], 'final_notice')
+        self.assertEqual(second['answer']['label_text'], fdb_ui_service.MAIL_LABELS['final-notice'])
+        self.assertIn(second['answer']['label_text'], second['request']['answer_labels'])
         self.assertTrue(second['notice_date'])
         self.assertIn('mise en demeure', ' '.join(second['warnings']).lower())
         self.assertEqual(self.service.chase()['complaints'], [], 'the seven-day notice is still running')
@@ -509,6 +512,62 @@ class StaticCase(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout, 'Dashboard|Deletion claimed')
+
+    @unittest.skipUnless(shutil.which('node'), 'node is not installed; optional frontend translation check skipped')
+    def test_english_dynamic_messages_and_language_preference(self):
+        script = """
+            import assert from 'node:assert/strict';
+            import { applyLanguage, formatMessage, initI18n, setLanguage, translate } from './ui/static/js/i18n.js';
+            import { dueText, plural } from './ui/static/js/ui.js';
+
+            let saved = null;
+            globalThis.localStorage = {getItem: () => saved, setItem: (key, value) => { saved = value; }};
+            globalThis.document = {documentElement: {}, body: null};
+            const browser = {language: 'en-GB'};
+            Object.defineProperty(globalThis, 'navigator', {value: browser, configurable: true});
+            assert.equal(initI18n(), 'en');
+            assert.equal(translate("Jeton d'accès"), 'Access token');
+            assert.equal(translate('Générer des lettres'), 'Generate letters');
+            assert.equal(translate('La clé mail dans state.json est invalide.'), 'Invalid key in state.json: mail.');
+            assert.equal(translate('1 relance(s) à préparer.'), '1 reminder to prepare.');
+            assert.equal(translate('2 formulaire(s) à remplir.'), '2 forms to complete.');
+            assert.equal(translate('Délai : '), 'Deadline: ');
+            assert.equal(translate('constructor'), 'constructor');
+            assert.ok(dueText('2026-12-01', -1).endsWith('1 day late'));
+            assert.equal(formatMessage('{sent} parti(s), {remaining} restant(s).', {
+              sent: plural(1, 'message'), remaining: plural(2, 'élément'),
+            }), '1 message sent, 2 items remaining.');
+            assert.equal(formatMessage('Effectif : {value} · {source}', {
+              value: 'Nom', source: translate('enregistré ici'),
+            }), 'In use: Nom · saved here');
+
+            const text = {nodeType: 3, nodeValue: 'Nom'};
+            const node = {nodeType: 1, childNodes: [text], getAttribute: () => null, tagName: 'PRE'};
+            applyLanguage(node);
+            assert.equal(text.nodeValue, 'Nom');
+            node.tagName = 'SPAN';
+            node.getAttribute = key => key === 'translate' ? 'no' : null;
+            applyLanguage(node);
+            assert.equal(text.nodeValue, 'Nom');
+
+            browser.language = 'fr-CA';
+            assert.equal(initI18n(), 'fr');
+            setLanguage('en');
+            assert.equal(initI18n(), 'en');
+            setLanguage('fr');
+            browser.language = 'en-GB';
+            assert.equal(initI18n(), 'fr');
+            assert.equal(document.documentElement.lang, 'fr');
+            assert.equal(translate('Générer des lettres'), 'Générer des lettres');
+            assert.equal(formatMessage('{forms} préparé(s).', {forms: plural(2, 'formulaire')}),
+                         '2 formulaires préparé(s).');
+        """
+        result = subprocess.run(
+            ['node', '--input-type=module', '-e', script],
+            cwd=Path(fdb_ui.__file__).resolve().parent,
+            capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     @unittest.skipUnless(shutil.which('node'), 'node is not installed; optional frontend syntax check skipped')
     def test_frontend_modules_parse_as_es_modules(self):

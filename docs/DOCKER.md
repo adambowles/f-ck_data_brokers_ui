@@ -1,8 +1,8 @@
 # Docker
 
-L’image conteneurise l’interface Flask/Waitress et le CLI. Elle est basée sur `python:3.12-slim`, avec Flask, Waitress et APScheduler installés à la construction.
+The image packages the Flask/Waitress interface and the CLI. It uses `python:3.12-slim` and installs Flask, Waitress and APScheduler at build time.
 
-## Démarrage
+## Getting started
 
 ```bash
 docker compose pull
@@ -10,82 +10,82 @@ docker compose up -d
 docker compose logs -f fdb-ui
 ```
 
-Le journal affiche l’URL locale avec le jeton d’accès. Le port publié est limité à `127.0.0.1:8080` par défaut.
+The logs show the local URL with its access token. Compose publishes the port on `127.0.0.1:8080` by default. To run the code in your checkout, follow the [local build instructions](CI.md#local-build).
 
-Les serveurs SMTP et IMAP se règlent dans l’écran **Paramètres** de l’interface. Ils sont écrits dans `/app/data/mail.json` et lus par l’UI comme par le serveur MCP. Le mot de passe d’application n’y est jamais stocké : il est saisi à chaque envoi, ou fourni par `FDB_SMTP_PASS`.
+Configure SMTP and IMAP under **Settings**. The UI and MCP server share `/app/data/mail.json`. This file never stores your app password. Enter it when sending or set `FDB_SMTP_PASS`.
 
-Le jeton est persistant : il est écrit une seule fois dans le volume (`/app/data/ui_token`, droits `0600`) et réutilisé à chaque redémarrage ou recréation du conteneur. L’URL ne change donc plus. Pour la retrouver sans redémarrer :
+The server writes the token to `/app/data/ui_token` with permissions `0600` and reuses it when you restart or recreate the container with the same volume. To retrieve the current URL without restarting, run the following command.
 
 ```bash
 docker compose exec fdb-ui python -m fdb_web --print-token
 ```
 
-Le navigateur conserve aussi le jeton (`localStorage`) : après la première ouverture de l’URL avec `#t=…`, `http://127.0.0.1:8080/` suffit. Pour changer volontairement de jeton, ajoutez `FDB_UI_TOKEN=…` à l’environnement ; l’ancien fichier est alors ignoré.
+The browser remembers the token in `localStorage`. Once you’ve opened the full URL with `#t=…`, you can use `http://127.0.0.1:8080/`. Set `FDB_UI_TOKEN=…` in the environment to override the saved token.
 
-Pour arrêter :
+## Stop the services
 
 ```bash
 docker compose down
 ```
 
-Le volume nommé `fdb-data` est conservé. `docker compose down -v` supprime aussi les données.
+This keeps the named volume `fdb-data`. **Running `docker compose down -v` also deletes the data.**
 
-## Données persistantes
+## Persistent data
 
-Le volume est monté sur `/app/data` :
+The volume is mounted at `/app/data`.
 
 ```text
 /app/data/
-├── state.json          # profil, courtiers, demandes, règles apprises
-├── outbox/             # brouillons .eml, send.html, forms.html
-├── learned.json        # règles livrées, persistantes
-├── ui_token            # jeton d’accès stable, droits 0600
-├── mail.json           # serveurs SMTP/IMAP réglés dans l’UI, droits 0600
+├── state.json          # profile, brokers, requests and learned rules
+├── outbox/             # .eml drafts, send.html and forms.html
+├── learned.json        # persistent copy of the bundled rules
+├── ui_token            # persistent access token, permissions 0600
+├── mail.json           # SMTP/IMAP settings from the UI, permissions 0600
 └── logs/
-    └── ui.log          # journal opérationnel, sans corps de message
+    └── ui.log          # operational log without message bodies
 ```
 
-`/app/learned.json` est un lien vers `/app/data/learned.json`, afin que le CLI importé continue de fonctionner sans modification. Le fichier livré reste dans `/app/defaults/learned.json` et est recopié dans le volume s’il manque.
+`/app/learned.json` links to `/app/data/learned.json` so the CLI can use the same file. If it is missing from the volume, the entrypoint copies it from `/app/defaults/learned.json`.
 
-`LICENSE` est conservé tel quel dans l’image :
+To read the original `LICENSE` bundled in the image, run the following command.
 
 ```bash
 docker run --rm --entrypoint cat fdb-ui:local /app/LICENSE
 ```
 
-## Routine planifiée
+## Scheduled routine
 
-Le serveur embarque une tâche planifiée, sans dépendre d’un démon `cron` externe. Elle exécute l’équivalent de `auto` : rafraîchissement de la liste, écriture des prochaines lettres, préparation des formulaires et relances, régénération des pages. Elle **n’envoie aucun e-mail** et **ne lit aucune boîte IMAP**.
+The built-in scheduler runs the equivalent of `auto` without an external cron daemon. It refreshes the list, drafts letters, prepares forms and reminders and rebuilds the HTML pages. **It never sends email or reads your IMAP mailbox.**
 
-Valeurs par défaut dans Compose :
+Compose uses these defaults.
 
-| Variable | Défaut | Rôle |
+| Variable | Default | Purpose |
 |---|---|---|
-| `FDB_UI_AUTO_INTERVAL` | `604800` | Intervalle en secondes ; `0` désactive |
-| `FDB_UI_AUTO_LIMIT` | `20` | Nombre de nouvelles lettres par passage |
-| `FDB_UI_AUTO_INITIAL_DELAY` | `60` | Délai avant le premier passage |
+| `FDB_UI_AUTO_INTERVAL` | `604800` | Interval in seconds, or 0 to disable |
+| `FDB_UI_AUTO_LIMIT` | `20` | New letters per run |
+| `FDB_UI_AUTO_INITIAL_DELAY` | `60` | Delay before the first run in seconds |
 
-Exemple quotidien :
+To run daily, set the interval to 86,400 seconds.
 
 ```bash
 FDB_UI_AUTO_INTERVAL=86400 docker compose up -d
 ```
 
-Si aucun profil n’est encore renseigné, la routine réessaie après cinq minutes au lieu d’attendre tout l’intervalle.
+Set up your profile before the first scheduled run. If a run fails, check the logs.
 
-## Journal
+## Logs
 
-Le journal persistant est dans `/app/data/logs/ui.log` et tourne à 2 Mo avec trois archives. Il contient les méthodes et chemins HTTP (sans query string), les erreurs et les résumés de routine. Les corps de lettres, les mots de passe et les query strings ne sont pas journalisés.
+The server rotates `/app/data/logs/ui.log` at 2 MB and keeps three archives. The log contains HTTP methods and paths, errors and routine summaries. It excludes letter bodies, passwords and query strings.
 
-On peut aussi lire les logs Docker :
+To follow the container logs, run the following command.
 
 ```bash
 docker compose logs -f fdb-ui
 ```
 
-## Utiliser le CLI dans le conteneur
+## Run the CLI in a container
 
-Le entrypoint accepte une commande Python :
+The entrypoint accepts Python commands.
 
 ```bash
 docker compose run --rm fdb-ui python fuck_data_brokers.py status
@@ -93,18 +93,18 @@ docker compose run --rm fdb-ui python fuck_data_brokers.py find "people"
 docker compose run --rm fdb-ui python -m unittest
 ```
 
-Le même volume `/app/data` est utilisé. Ne lancez pas une commande CLI en écriture pendant que l’interface fait un envoi ou une édition.
+These commands use the same `/app/data` volume. Avoid CLI writes while the UI is sending or editing a message.
 
-## Sauvegarde et restauration
+## Backup and restore
 
-Sauvegarde de l’état :
+Copy the state and learned rules to the host.
 
 ```bash
 docker compose cp fdb-ui:/app/data/state.json ./state-backup.json
 docker compose cp fdb-ui:/app/data/learned.json ./learned-backup.json
 ```
 
-Restauration :
+To restore the state file, stop the service before copying the backup.
 
 ```bash
 docker compose stop
@@ -112,17 +112,17 @@ docker compose cp ./state-backup.json fdb-ui:/app/data/state.json
 docker compose start
 ```
 
-La restauration est volontairement manuelle : l’interface n’écrase jamais `state.json` avec un fichier importé.
+Restoration is manual. The UI never overwrites `state.json` with an imported file.
 
-## Accès réseau
+## Network access
 
-Par défaut, Compose publie le port uniquement sur la boucle locale de l’hôte :
+By default, Compose publishes the port only on the host’s loopback interface.
 
 ```yaml
 127.0.0.1:8080:8080
 ```
 
-Pour un accès depuis le réseau local, il faut trois réglages cohérents :
+For LAN access, set the bind address, allowed hosts and public URL together.
 
 ```bash
 FDB_UI_BIND_IP=203.0.113.10 \
@@ -131,46 +131,46 @@ FDB_UI_PUBLIC_URL=http://203.0.113.10:8080/ \
 docker compose up -d
 ```
 
-Remplacez l’adresse par l’IPv4 réelle de l’hôte. Le trafic reste en HTTP non chiffré ; toute personne qui obtient l’URL et le jeton peut lire et modifier les données. Préférez un réseau de confiance ou un tunnel SSH. Le conteneur écoute sur `0.0.0.0` dans son réseau isolé, mais le port publié reste la seule porte d’entrée.
+Replace the example address with your host’s IPv4 address. HTTP traffic is unencrypted. Anyone with the URL and token can read and change the data. Use a trusted network or an SSH tunnel. The container listens on `0.0.0.0` inside its isolated network. Compose exposes the published port to the host.
 
-Le jeton est affiché dans `docker compose logs` au démarrage. Il reste identique ensuite. Ne publiez pas ces logs sur un service tiers, et gardez `ui_token` hors des sauvegardes partagées : il donne un accès complet à l’interface.
+The startup output in `docker compose logs` includes the persistent token. Keep these logs private and exclude `ui_token` from shared backups. The token grants full access to the interface.
 
-## Sécurité du conteneur
+## Container security
 
-- utilisateur non-root `app` ;
-- rootfs en lecture seule (`read_only: true`) ;
-- `tmpfs` pour `/tmp` ;
-- `cap_drop: ALL` ;
-- `no-new-privileges:true` ;
-- aucun socket Docker ;
-- aucun secret SMTP dans Compose : le mot de passe est saisi dans l’interface et n’est pas stocké ;
-- port publié sur la loopback par défaut ;
-- `LICENSE` conservé dans l’image.
-- `TZ` et `FDB_SMTP_PASS` sont des variables d’environnement ; le mot de passe n’est jamais écrit dans `state.json`.
+- Runs as the non-root user `app`
+- Uses a read-only root filesystem (`read_only: true`)
+- Mounts `/tmp` as `tmpfs`
+- Drops all capabilities with `cap_drop: ALL`
+- Sets `no-new-privileges:true`
+- Does not mount the Docker socket
+- Accepts an app password in the UI without storing it in the Compose file
+- Publishes the port on loopback by default
+- Includes the original `LICENSE`
+- Accepts `TZ` and `FDB_SMTP_PASS` as environment variables and never writes the password to `state.json`
 
-## Serveur MCP dans le conteneur
+## Run the MCP server in Docker
 
-Le même volume est partagé par l’interface et par le serveur MCP. Le serveur MCP n’écoute sur aucun port : il parle JSON-RPC sur l’entrée/sortie standard, donc il se lance à la demande.
+The interface and MCP server share the data volume. Start the MCP server on demand. It speaks JSON-RPC over standard input and output without opening a network port.
 
 ```bash
 docker compose run --rm -T fdb-mcp
 ```
 
-- service `fdb-mcp`, profil `mcp` : `docker compose up` ne le démarre pas ;
-- même image, même `FDB_HOME=/app/data`, même volume ;
-- `--rm` supprime le conteneur à la fermeture ;
-- `-T` évite l’allocation d’un TTY et garde stdout propre pour le protocole.
+- The `fdb-mcp` service uses the `mcp` profile, so `docker compose up` skips it by default.
+- Both services use the same volume and `FDB_HOME=/app/data`.
+- `--rm` removes the container when the session ends.
+- `-T` disables TTY allocation to keep standard output clean for JSON-RPC.
 
-Avec l’image publiée, retirez `-f docker-compose.build.yml`. Vérification rapide :
+To check the published image, omit the build override and list the tools.
 
 ```bash
 printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' \
   | docker compose run --rm -T fdb-mcp
 ```
 
-L’UI et le MCP peuvent écrire en même temps : un verrou `flock` partagé (`outbox/.state.lock`) sérialise les cycles lecture-modification-écriture. Un envoi SMTP long peut retarder une écriture de l’UI jusqu’à sa fin.
+The UI and MCP server use a shared `flock` lock at `outbox/.state.lock` to serialise read-modify-write cycles. A long SMTP send can delay a UI write until the send finishes.
 
-Configuration d’un client MCP, exemple OpenCode V2 :
+The following example configures OpenCode V2 as an MCP client.
 
 ```jsonc
 {
@@ -189,12 +189,11 @@ Configuration d’un client MCP, exemple OpenCode V2 :
 }
 ```
 
-Les détails et les 17 outils sont dans `docs/MCP.md`.
+See [MCP.md](MCP.md) for details of all 17 tools.
 
-## Épingler une version
+## Pin a version
 
-`latest` suit la branche par défaut. Pour une production stable, épinglez un tag
-ou, mieux, un digest :
+`latest` follows the default branch. For a stable deployment, pin a release tag or an image digest.
 
 ```bash
 FDB_UI_TAG=1.0.0 docker compose up -d
@@ -202,34 +201,31 @@ FDB_UI_IMAGE=ghcr.io/lolo1580/f-ck_data_brokers_ui@sha256:<digest> \
   docker compose up -d
 ```
 
-`FDB_UI_IMAGE` remplace complètement l’image ; `FDB_UI_TAG` ne change que le
-tag. Le digest courant se lit avec :
+`FDB_UI_IMAGE` replaces the full UI image reference. `FDB_UI_TAG` changes only the tag. To find the current digest, inspect the published image.
 
 ```bash
 docker buildx imagetools inspect ghcr.io/lolo1580/f-ck_data_brokers_ui:latest
 ```
 
-Un digest épingle aussi les architectures et empêche toute mise à jour
-automatique : il faut le changer à la main. Chaque image publiée par la CI est
-signée keyless ; la commande de vérification est dans `docs/CI.md`.
+A digest pins the architecture list and prevents automatic updates. Change it manually to upgrade. CI signs each published image using keyless signing. See [CI.md](CI.md) for verification commands.
 
-## Publication GHCR et CI
+## GHCR publishing and CI
 
-Le workflow `.github/workflows/docker-publish.yml` exécute les tests sur chaque `push` et `pull_request`, puis publie l’image sur `ghcr.io/lolo1580/f-ck_data_brokers_ui` lors des pushs sur `main` et des tags `v*` :
+The workflow in `.github/workflows/docker-publish.yml` tests pull requests, pushes to `main` and tags matching `v*`. On qualifying pushes, it targets `ghcr.io/lolo1580/f-ck_data_brokers_ui` with the following settings.
 
-- `latest` sur la branche par défaut ;
-- tags semver (`v1.2.3`) ;
-- tags SHA ;
-- `linux/amd64` et `linux/arm64` via QEMU/Buildx ;
-- cache GitHub `type=gha`, provenance et SBOM.
+- `latest` on the default branch
+- Semantic version tags such as `v1.2.3`
+- Commit SHA tags
+- `linux/amd64` and `linux/arm64` via QEMU and Buildx
+- GitHub Actions caching with `type=gha`, provenance and an SBOM
 
-Le package GHCR peut être privé : dans ce cas, `docker login ghcr.io` est nécessaire. La CI n’utilise aucun secret SMTP.
+If the GHCR package is private, run `docker login ghcr.io` first. CI uses no SMTP secrets.
 
-## Tests dans l’image
+## Test the image
 
 ```bash
 docker build -t fdb-ui:test .
 docker run --rm fdb-ui:test python -m unittest
 ```
 
-Les tests utilisent des dossiers temporaires et des serveurs simulés. Le test JavaScript optionnel est ignoré si Node n’est pas présent dans l’image. Aucun message réel n’est envoyé et aucun registre n’est téléchargé.
+Tests use temporary directories and mock servers. The optional JavaScript checks are skipped if the image lacks Node.js. The tests send no real messages and download no registries.

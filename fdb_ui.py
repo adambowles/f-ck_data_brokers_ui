@@ -578,7 +578,7 @@ def _configure_environment(args):
     if args.home:
         home = Path(args.home).expanduser().resolve()
         if home.exists() and not home.is_dir():
-            raise SystemExit("L'option --home doit pointer vers un dossier : %s" % home)
+            raise SystemExit('--home must point to a directory (%s)' % home)
         os.environ['FDB_HOME'] = str(home)
     if args.smtp_host:
         os.environ['FDB_SMTP_HOST'] = args.smtp_host
@@ -593,52 +593,52 @@ def _configure_environment(args):
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog='fdb_ui',
-        description="Interface locale pour f*ck_data_brokers. Tout reste sur cet ordinateur.",
+        description='Local interface for f*ck_data_brokers. Everything stays on this computer.',
     )
-    parser.add_argument('--port', type=int, default=8765, help='port local (defaut : 8765)')
-    parser.add_argument('--host', default='127.0.0.1', help="adresse IPv4 d'écoute (défaut : 127.0.0.1)")
-    parser.add_argument('--allow-remote', action='store_true', help='autoriser une adresse non loopback')
-    parser.add_argument('--public-url', default='', help='URL affichee (defaut : http://HOST:PORT/)')
-    parser.add_argument('--no-browser', action='store_true', help="ne pas ouvrir le navigateur")
-    parser.add_argument('--offline', action='store_true', help='liste livrée uniquement, pas de rafraîchissement ni SMTP')
-    parser.add_argument('--read-only', action='store_true', help='consultation seule, aucune mutation')
-    parser.add_argument('--home', default='', help='dossier FDB_HOME (defaut : ~/.fuck_data_brokers)')
-    parser.add_argument('--smtp-host', default='', help='serveur SMTP pour cette session (FDB_SMTP_HOST)')
-    parser.add_argument('--smtp-port', type=int, default=0, help='port SMTP pour cette session (FDB_SMTP_PORT)')
-    parser.add_argument('--smtp-user', default='', help='utilisateur SMTP pour cette session (FDB_SMTP_USER)')
-    parser.add_argument('--imap-host', default='', help='serveur IMAP pour cette session (FDB_IMAP_HOST)')
-    parser.add_argument('--verbose', action='store_true', help='afficher les methodes et chemins, sans query string')
-    parser.add_argument('--log-file', default=os.environ.get('FDB_UI_LOG') or '', help='fichier de log opérationnel persistant')
-    parser.add_argument('--auto-interval', type=int, default=env_int('FDB_UI_AUTO_INTERVAL', 0), help='routine auto en secondes (0 = désactivée)')
-    parser.add_argument('--auto-limit', type=int, default=env_int('FDB_UI_AUTO_LIMIT', 20, 1, 100), help='lettres par routine planifiée')
-    parser.add_argument('--auto-initial-delay', type=int, default=env_int('FDB_UI_AUTO_INITIAL_DELAY', 60), help='délai avant la première routine planifiée')
-    parser.add_argument('--version', action='store_true', help='afficher les versions')
+    parser.add_argument('--port', type=int, default=8765, help='local port (default 8765)')
+    parser.add_argument('--host', default='127.0.0.1', help='IPv4 address to listen on (default 127.0.0.1)')
+    parser.add_argument('--allow-remote', action='store_true', help='allow a non-loopback address')
+    parser.add_argument('--public-url', default='', help='URL to display (default http://HOST:PORT/)')
+    parser.add_argument('--no-browser', action='store_true', help='do not open the browser')
+    parser.add_argument('--offline', action='store_true', help='use only the bundled list and disable registry refresh, SMTP and IMAP')
+    parser.add_argument('--read-only', action='store_true', help='read-only mode')
+    parser.add_argument('--home', default='', help='FDB_HOME directory (default ~/.fuck_data_brokers)')
+    parser.add_argument('--smtp-host', default='', help='SMTP server for this session (FDB_SMTP_HOST)')
+    parser.add_argument('--smtp-port', type=int, default=0, help='SMTP port for this session (FDB_SMTP_PORT)')
+    parser.add_argument('--smtp-user', default='', help='SMTP username for this session (FDB_SMTP_USER)')
+    parser.add_argument('--imap-host', default='', help='IMAP server for this session (FDB_IMAP_HOST)')
+    parser.add_argument('--verbose', action='store_true', help='show HTTP methods and paths without query strings')
+    parser.add_argument('--log-file', default=os.environ.get('FDB_UI_LOG') or '', help='persistent operational log')
+    parser.add_argument('--auto-interval', type=int, default=env_int('FDB_UI_AUTO_INTERVAL', 0), help='routine interval in seconds (0 disables scheduling)')
+    parser.add_argument('--auto-limit', type=int, default=env_int('FDB_UI_AUTO_LIMIT', 20, 1, 100), help='letters per scheduled run')
+    parser.add_argument('--auto-initial-delay', type=int, default=env_int('FDB_UI_AUTO_INITIAL_DELAY', 60), help='delay before the first scheduled run in seconds')
+    parser.add_argument('--version', action='store_true', help='show version information')
     args = parser.parse_args(argv)
     if args.version:
         print('fdb_ui %s / fuck_data_brokers %s' % (service.UI_VERSION, fdb.VERSION))
         return 0
     if not 0 <= args.port <= 65535:
-        print('Le port doit être compris entre 0 et 65535.')
+        print('The port must be between 0 and 65535.')
         return 2
     try:
         bind_ip = ipaddress.ip_address(args.host)
     except ValueError:
-        print("L'adresse d'écoute doit être une adresse IPv4 précise, par exemple 203.0.113.10.")
+        print('Enter a valid IPv4 address to listen on, such as 203.0.113.10.')
         return 2
     if bind_ip.version != 4:
-        print("Cette version accepte une adresse IPv4 pour --host.")
+        print('This version requires an IPv4 address for --host.')
         return 2
     if bind_ip.is_unspecified and not args.allow_remote:
-        print("N'utilisez pas 0.0.0.0 sans --allow-remote : indiquez l'adresse IPv4 précise de l'hôte.")
+        print('Use a specific host IPv4 address. Binding to 0.0.0.0 requires --allow-remote.')
         return 2
     if not bind_ip.is_loopback and not args.allow_remote:
-        print("Une adresse non loopback expose l'interface au réseau. Ajoutez --allow-remote si c'est voulu.")
+        print('A non-loopback address exposes the interface to the network. Add --allow-remote to allow this.')
         return 2
     if not bind_ip.is_loopback:
         print()
-        print("  ATTENTION : l'interface sera accessible sur le réseau local en HTTP non chiffré.")
-        print("  Toute personne qui obtient l'URL avec le jeton peut lire et modifier vos données.")
-        print("  N'utilisez qu'un réseau de confiance, ou préférez un tunnel SSH.")
+        print('  WARNING: The interface will be accessible on the local network over unencrypted HTTP.')
+        print('  Anyone with the token URL can read and modify your data.')
+        print('  Use only a trusted network or an SSH tunnel.')
     for stream in (sys.stdout, sys.stderr):
         try:
             stream.reconfigure(errors='replace')
@@ -656,25 +656,25 @@ def main(argv=None):
     try:
         httpd = make_server(ui_service, args.port, host=args.host, verbose=args.verbose, read_only=args.read_only)
     except OSError as problem:
-        print("Impossible d'ouvrir le port %s : %s" % (args.port, problem))
-        print('Essayez un autre port avec --port, ou fermez le programme qui utilise déjà ce port.')
+        print('Could not open port %s (%s)' % (args.port, problem))
+        print('Choose another port with --port or close the program already using it.')
         return 1
     httpd.logger = logger
     port = httpd.server_address[1]
     public = (args.public_url or ('http://%s:%d/' % (args.host, port))).rstrip('/')
     url = public + '/#t=' + urllib.parse.quote(httpd.token)
     print()
-    print('  f*ck_data_brokers — interface locale')
-    print('  État      : %s' % (fdb.home() / 'state.json'))
-    print('  Écoute    : %s/' % public)
-    print('  Accès     : %s' % url)
+    print('  f*ck_data_brokers — local web interface')
+    print('  State     : %s' % (fdb.home() / 'state.json'))
+    print('  Listening : %s/' % public)
+    print('  Access    : %s' % url)
     if args.offline:
-        print('  Mode      : hors ligne (liste livrée, SMTP désactivé)')
+        print('  Mode      : offline (bundled list, SMTP disabled)')
     if args.read_only:
-        print('  Mode      : lecture seule')
-    print('  Arrêt     : Ctrl+C')
+        print('  Mode      : read-only')
+    print('  Stop      : Ctrl+C')
     if args.auto_interval > 0:
-        print('  Routine   : toutes les %d secondes (max %d lettres, sans envoi)' % (max(60, args.auto_interval), args.auto_limit))
+        print('  Routine   : every %d seconds (up to %d letters, no sending)' % (max(60, args.auto_interval), args.auto_limit))
     if args.log_file:
         print('  Logs      : %s' % Path(args.log_file).expanduser())
     print()
@@ -704,7 +704,7 @@ def main(argv=None):
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
-        print('\nArrêt.')
+        print('\nStopped.')
     finally:
         if scheduler:
             scheduler.stop()

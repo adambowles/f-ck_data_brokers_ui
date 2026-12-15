@@ -236,6 +236,12 @@ def _form_waiting(request):
         return False
 
 
+def _answer_label(kind):
+    # The CLI returns reply kinds, while the queue uses mail labels.
+    key = 'final-notice' if kind == 'final_notice' else 'answer-' + kind
+    return MAIL_LABELS.get(key, KIND_LABELS.get(kind, kind))
+
+
 def _display_state(request):
     if _form_waiting(request):
         return 'form'
@@ -261,7 +267,7 @@ def _ensure_state(state):
 
 
 class StateStore:
-    """Serialise les mutations et recharge toujours l'état depuis le disque."""
+    """Serialise writes and always reload state from disk."""
 
     def __init__(self):
         self._lock = threading.RLock()
@@ -1350,7 +1356,7 @@ class UiService:
             'reminded': request.get('reminded') or 0,
             'reminded_date': _date(request.get('reminded')),
             'answers': list(request.get('answers', [])),
-            'answer_labels': [KIND_LABELS.get(kind, kind) for kind in request.get('answers', [])],
+            'answer_labels': [_answer_label(kind) for kind in request.get('answers', [])],
             'via': request.get('via') or 'email',
             'pending_followup': pending,
             'form_waiting': _form_waiting(request),
@@ -1802,7 +1808,7 @@ class UiService:
             answer['mailto'] = self._mailto(answer.get('to', ''), answer.get('subject', ''), answer.get('body', ''))
             answer['gmail_url'] = self._gmail(answer.get('to', ''), answer.get('subject', ''), answer.get('body', ''))
             answer['draft_available'] = bool(answer.get('draft') and Path(answer['draft']).is_file())
-            answer['label_text'] = MAIL_LABELS.get(answer.get('kind', ''), answer.get('kind', ''))
+            answer['label_text'] = _answer_label(answer.get('kind') or '')
             answer.pop('draft', None)
         result['answer'] = answer
         result['kind_label'] = KIND_LABELS.get(result.get('kind'), result.get('kind', ''))
@@ -1906,7 +1912,7 @@ class UiService:
                 answer['mailto'] = self._mailto(answer.get('to', ''), answer.get('subject', ''), answer.get('body', ''))
                 answer['gmail_url'] = self._gmail(answer.get('to', ''), answer.get('subject', ''), answer.get('body', ''))
                 answer['draft_available'] = bool(answer.get('draft') and Path(answer['draft']).is_file())
-                answer['label_text'] = MAIL_LABELS.get(answer.get('kind', ''), answer.get('kind', ''))
+                answer['label_text'] = _answer_label(answer.get('kind') or '')
                 answer.pop('draft', None)
             row['answer'] = answer
             ref = row.get('ref')

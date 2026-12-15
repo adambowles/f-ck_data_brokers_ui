@@ -83,7 +83,8 @@ function showAuth(message) {
       input,
       el('div', { class: 'actions' },
         el('button', { class: 'btn primary', onclick: submit }, 'Utiliser ce jeton'),
-        el('button', { class: 'btn', onclick: () => location.reload() }, 'Réessayer')))));
+        el('button', { class: 'btn', onclick: () => location.reload() }, 'Réessayer'),
+        el('button', { class: 'btn', onclick: switchLanguage }, translate(getLanguage() === 'en' ? 'Passer en français' : 'Passer en anglais'))))));
   input.focus();
 }
 
@@ -112,10 +113,15 @@ function updateChrome() {
   if (!app.meta) return;
   const profile = app.meta.profile;
   topbarUser.replaceChildren(
-    el('strong', {}, profile ? profile.name : translate('Profil non renseigné')),
+    el('strong', { translate: 'no' }, profile ? profile.name : translate('Profil non renseigné')),
     el('span', { class: 'muted small' }, profile ? profile.law_label : translate('Commencez par le profil')));
   modeBadge.className = 'badge ' + (app.meta.offline ? 'tone-info' : app.meta.read_only ? 'tone-warning' : 'tone-success');
   modeBadge.textContent = translate(app.meta.offline ? 'Hors ligne' : app.meta.read_only ? 'Lecture seule' : 'Local');
+}
+
+function switchLanguage() {
+  setLanguage(getLanguage() === 'fr' ? 'en' : 'fr');
+  location.reload();
 }
 
 function updateLanguageButton() {
@@ -189,10 +195,7 @@ function bindShell() {
     applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
   });
   if (languageButton) {
-    languageButton.addEventListener('click', () => {
-      setLanguage(getLanguage() === 'fr' ? 'en' : 'fr');
-      location.reload();
-    });
+    languageButton.addEventListener('click', switchLanguage);
   }
   menuButton.addEventListener('click', () => {
     const open = sidebar.classList.toggle('open');
@@ -209,6 +212,9 @@ function bindShell() {
 
 async function bootApp() {
   initI18n();
+  document.title = 'f*ck_data_brokers — ' + translate('interface locale');
+  document.querySelector('meta[name="description"]').content = translate('Interface locale pour f*ck_data_brokers. Tout reste sur cet ordinateur.');
+  boot.hidden = false;
   updateLanguageButton();
   parseToken();
   if (!getToken()) {

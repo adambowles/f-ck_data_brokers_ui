@@ -1,51 +1,51 @@
-# Interface locale — notes techniques
+# Local web interface
 
-L’interface est un client local de `fuck_data_brokers.py`. Elle ne possède ni base de données ni format d’état propre : elle lit et écrit `state.json` avec `fdb.load()` / `fdb.save()`.
+The web interface is a local client for `fuck_data_brokers.py`. It uses the CLI’s `state.json` file and reads and writes it through `fdb.load()` and `fdb.save()`.
 
-## Lancement
+## Start the server
 
 ```bash
 python -m fdb_web --host 127.0.0.1 --port 8080
 ```
 
-Le serveur écoute sur `127.0.0.1` et affiche une URL de la forme :
+This command binds the server to `127.0.0.1` and prints a URL like this one.
 
 ```text
-http://127.0.0.1:8080/#t=<jeton>
+http://127.0.0.1:8080/#t=<token>
 ```
 
-Le fragment `#t=...` contient le jeton d’accès. Le frontend le place dans `localStorage` (repli `sessionStorage` si le navigateur le refuse), retire le fragment de l’URL, puis l’envoie dans l’en-tête `X-FDB-Token` à chaque appel API. Une fois l’URL ouverte, `http://127.0.0.1:8080/` suffit.
+The `#t=...` fragment contains your access token. The browser saves it in `localStorage`, falls back to `sessionStorage` if necessary, removes the fragment from the URL and sends the token in the `X-FDB-Token` header on API calls. Once the browser has saved the token, open `http://127.0.0.1:8080/` directly.
 
-Le jeton lui-même est persistant : il est lu dans `$FDB_HOME/ui_token`, créé au premier démarrage avec les droits `0600`, et réutilisé aux démarrages suivants. `FDB_UI_TOKEN` force une valeur, `FDB_UI_TOKEN_FILE` ou `--token-file` choisissent un autre fichier, et `--print-token` affiche l’URL courante sans lancer le serveur. Si le dossier n’est pas inscriptible, le jeton devient temporaire et le terminal l’indique ; l’écran d’accueil permet alors de coller le jeton à la main.
+On first launch, the server creates `$FDB_HOME/ui_token` with permissions `0600`. It reuses that token on later launches. Set `FDB_UI_TOKEN` to override it or choose a different file with `FDB_UI_TOKEN_FILE` or `--token-file`. Use `--print-token` to show the current URL without starting the server. If the directory is unwritable, the terminal reports a temporary token. You can paste it into the access screen.
 
-L’interface est en français par défaut. Le bouton `EN` de la barre latérale passe en anglais ; le choix est conservé dans le stockage local du navigateur. Les lettres et textes juridiques générés restent en anglais, comme dans le CLI.
+The interface starts in English unless your browser language is French. Use the switch on the access screen or the **EN/FR** button in the sidebar. Your browser saves the choice in `fdb_lang`. The CLI always generates legal letters in English.
 
-Options :
+## Options
 
-| Option | Effet |
+| Option | Effect |
 |---|---|
-| `--port N` | Port local, 8080 par défaut |
-| `--host IP` | Adresse d'écoute, 0.0.0.0 par défaut dans le conteneur |
-| `--public-url URL` | URL affichée dans le terminal |
-| `--offline` | Liste livrée uniquement ; pas de registre live, SMTP ni IMAP |
-| `--read-only` | Consultation seule |
-| `--no-scheduler` | Désactive la routine planifiée |
-| `--home PATH` | Remplace `FDB_HOME` |
-| `--token-file PATH` | Fichier du jeton persistant (défaut : `$FDB_HOME/ui_token`) |
-| `--print-token` | Affiche l’URL d’accès et quitte |
-| `--smtp-host HOST` | Serveur SMTP pour cette session |
-| `--smtp-port PORT` | Port SMTP pour cette session |
-| `--smtp-user USER` | Utilisateur SMTP pour cette session |
-| `--imap-host HOST` | Serveur IMAP pour cette session |
-| `--log-file PATH` | Journal opérationnel persistant, sans corps de message |
-| `--auto-interval N` | Routine planifiée interne toutes les N secondes (0 = désactivée) |
-| `--auto-limit N` | Nombre de lettres par passage planifié |
-| `--auto-initial-delay N` | Délai avant le premier passage |
+| `--port N` | Local port, default 8080 |
+| `--host IP` | Listening address, default 0.0.0.0 in the container |
+| `--public-url URL` | URL shown in the terminal |
+| `--offline` | Use the bundled list and disable registry refresh, SMTP and IMAP |
+| `--read-only` | Allow read-only access |
+| `--no-scheduler` | Disable the scheduled routine |
+| `--home PATH` | Override `FDB_HOME` |
+| `--token-file PATH` | Persistent token file, default `$FDB_HOME/ui_token` |
+| `--print-token` | Print the access URL and exit |
+| `--smtp-host HOST` | SMTP server for this session |
+| `--smtp-port PORT` | SMTP port for this session |
+| `--smtp-user USER` | SMTP username for this session |
+| `--imap-host HOST` | IMAP server for this session |
+| `--log-file PATH` | Persistent operational log without message bodies |
+| `--auto-interval N` | Run every N seconds, or use 0 to disable |
+| `--auto-limit N` | Number of letters per scheduled run |
+| `--auto-initial-delay N` | Delay before the first run in seconds |
 
-## Flux
+## Data flow
 
 ```text
-Navigateur ── HTTP local + X-FDB-Token ──> fdb_web (Flask/Waitress)
+Browser ── local HTTP + X-FDB-Token ──────> fdb_web (Flask/Waitress)
                                            │
                                            ▼
                                     fdb_ui_service.py
@@ -56,43 +56,43 @@ Navigateur ── HTTP local + X-FDB-Token ──> fdb_web (Flask/Waitress)
                               state.json + outbox/
 ```
 
-`fdb_ui_service.py` ne réimplémente pas les lettres, les délais ni la classification. Il projette l’état et appelle les fonctions du CLI. `fdb_web` ne contient que le routage Flask, la sécurité, le planificateur et les fichiers statiques.
+`fdb_ui_service.py` prepares data for the browser and calls the CLI for letters, deadlines and reply classification. `fdb_web` handles Flask routing, access checks, scheduling and static files.
 
 ## Endpoints
 
-Toutes les routes `/api/*` exigent `X-FDB-Token`, sauf `/api/health`.
+Every `/api/*` endpoint except `/api/health` requires `X-FDB-Token`.
 
-### Lecture
+### Read-only operations
 
-| Méthode | Route | Contenu |
+| Method | Route | Result |
 |---|---|---|
-| GET | `/api/health` | Versions, sans donnée personnelle |
-| GET | `/api/meta` | Profil, juridictions, libellés, chemins, registres, SMTP/IMAP |
-| GET | `/api/settings/mail` | Réglages SMTP/IMAP effectifs, origine et valeurs détectées |
-| GET | `/api/dashboard` | Statistiques, alertes, dernières demandes, conseils |
-| GET | `/api/profile` | Profil, juridictions, confidentialité, conseils |
-| GET | `/api/brokers` | Liste filtrée et paginée, facettes, éligibilité |
-| GET | `/api/platforms` | Plateformes et pages publiées |
-| GET | `/api/requests` | Demandes filtrées et paginées |
-| GET | `/api/requests/{ref}` | Détail, lettre, journal, suivi, `mailto` |
-| GET | `/api/send` | File d’envoi et configuration SMTP |
-| GET | `/api/forms` | Formulaires à remplir, champs à copier |
-| GET | `/api/replies/context` | Demandes répondables, types de réponse |
-| GET | `/api/learned` | Règles de l’état et règles livrées |
-| GET | `/api/inbox` | Configuration IMAP et compteur de messages lus |
-| GET | `/api/state/export` | Téléchargement de `state.json` |
-| POST | `/api/requests/preview` | Aperçu sans écriture |
-| POST | `/api/replies/classify` | Classification sans écriture |
+| GET | `/api/health` | Versions without personal data |
+| GET | `/api/meta` | Profile, jurisdictions, labels, paths, registries and SMTP/IMAP settings |
+| GET | `/api/settings/mail` | Active SMTP/IMAP settings, sources and detected defaults |
+| GET | `/api/dashboard` | Statistics, alerts, recent requests and tips |
+| GET | `/api/profile` | Profile, jurisdictions, privacy information and tips |
+| GET | `/api/brokers` | Filtered, paginated list with filter counts and eligibility |
+| GET | `/api/platforms` | Platforms and their published pages |
+| GET | `/api/requests` | Filtered, paginated requests |
+| GET | `/api/requests/{ref}` | Request details, letter, log, follow-ups and `mailto` link |
+| GET | `/api/send` | Send queue and SMTP settings |
+| GET | `/api/forms` | Forms to complete and fields to copy |
+| GET | `/api/replies/context` | Requests that can receive replies and reply types |
+| GET | `/api/learned` | Local and bundled rules |
+| GET | `/api/inbox` | IMAP settings and count of messages read |
+| GET | `/api/state/export` | Download of `state.json` |
+| POST | `/api/requests/preview` | Preview without saving |
+| POST | `/api/replies/classify` | Classification without saving |
 
-### Mutations
+### Write operations
 
-| Méthode | Route | Appel CLI principal |
+| Method | Route | Main CLI call or action |
 |---|---|---|
 | PUT | `/api/profile` | `set_profile()` |
-| PUT | `/api/settings/mail` | Enregistre ou efface `mail.json`, sans mot de passe |
+| PUT | `/api/settings/mail` | Save or clear `mail.json` without storing a password |
 | POST | `/api/brokers` | `add_broker()` |
-| POST | `/api/brokers/import` | `load_brokers()` ou liste livrée |
-| POST | `/api/brokers/skip` | `skip_brokers()` ou helper par clé |
+| POST | `/api/brokers/import` | `load_brokers()` or the bundled list |
+| POST | `/api/brokers/skip` | `skip_brokers()` or a lookup by key |
 | PUT | `/api/requests/{ref}/draft` | `write_draft()` |
 | POST | `/api/requests/generate` | `prepare()` / `prepare_forms()` |
 | POST | `/api/requests/mark-sent` | `mark_sent()` / `record_sent()` |
@@ -102,61 +102,61 @@ Toutes les routes `/api/*` exigent `X-FDB-Token`, sauf `/api/health`.
 | POST | `/api/replies` | `read_reply()` |
 | POST | `/api/teach` | `teach()` |
 | POST | `/api/chase` | `chase()` |
-| POST | `/api/routine` | routine UI : liste, lettres, formulaires, relances |
-| PUT | `/api/mail/{ref}/{label}` | `write_draft()` : édition d’un suivi |
-| POST | `/api/mail/remove` | Retrait d’un suivi de la file |
-| POST | `/api/inbox` | `inbox()` : lecture IMAP en lecture seule |
-| POST | `/api/state/backup` | Copie locale de `state.json` dans `outbox/backups` |
+| POST | `/api/routine` | Refresh the list and prepare letters, forms and reminders |
+| PUT | `/api/mail/{ref}/{label}` | Edit a follow-up with `write_draft()` |
+| POST | `/api/mail/remove` | Remove a queued follow-up |
+| POST | `/api/inbox` | Read the mailbox in read-only mode with `inbox()` |
+| POST | `/api/state/backup` | Copy `state.json` locally to `outbox/backups` |
 
-Toutes les mutations passent par `StateStore.mutate()`, qui recharge l’état depuis le disque, sérialise l’écriture et appelle `fdb.save()`.
+For state changes, `StateStore.mutate()` reloads the file from disk, serialises writes and calls `fdb.save()`.
 
-## Compatibilité avec le CLI
+## CLI compatibility
 
-- Même `FDB_HOME`, même `state.json`, même `outbox`.
-- Aucune clé d’état nouvelle.
-- `state.json` reste le seul fichier d’état à la racine de `FDB_HOME`. L’interface y ajoute deux réglages : `ui_token` (jeton stable) et `mail.json` (serveurs SMTP/IMAP).
-- Les pages `send.html` et `forms.html` sont régénérées après les mutations qui touchent la file.
-- Le champ `draft` reste un chemin absolu écrit par le CLI. L’interface ne s’en sert pas pour envoyer et ne l’expose pas.
-- Les serveurs SMTP/IMAP se règlent dans l’écran Paramètres et sont stockés dans `mail.json` (0600), à la racine de `FDB_HOME`. Priorité : `mail.json`, puis variable d’environnement, puis détection automatique depuis le domaine de l’adresse. Aucun mot de passe n’est écrit : il reste demandé à chaque envoi, ou lu dans `FDB_SMTP_PASS`.
-- L’UI et le serveur MCP peuvent écrire en même temps : un verrou `flock` partagé (`outbox/.state.lock`) sérialise les cycles lecture-modification-écriture. Un envoi SMTP long retarde une écriture de l’UI jusqu’à sa fin. Le verrou est un no-op si le système de fichiers le refuse ; évitez alors deux écrivains.
-- Le mode `--offline` utilise la liste livrée et ne contacte pas le registre.
+- Both clients use the same `FDB_HOME`, `state.json` and `outbox`.
+- The UI adds no new state keys.
+- The root of `FDB_HOME` contains the state file and two separate settings files, `ui_token` for the access token and `mail.json` for SMTP/IMAP settings.
+- Queue changes regenerate `send.html` and `forms.html`.
+- The CLI writes an absolute path to `draft`. The interface keeps this path private and does not use it to send mail.
+- Configure SMTP and IMAP in **Settings**. The UI stores these settings in `$FDB_HOME/mail.json` with permissions `0600`. Saved settings take priority over environment variables, followed by automatic detection from the email domain. Enter the app password when sending or supply it via `FDB_SMTP_PASS`. The file never stores the password.
+- The UI and MCP server share a `flock` lock at `outbox/.state.lock` to serialise read-modify-write cycles. A long SMTP send can delay UI writes. If the filesystem cannot provide the lock, use only one writer at a time.
+- The `--offline` option uses the bundled list and skips registry access.
 
-## Sécurité
+## Security
 
-- L'application écoute sur `0.0.0.0:8080` dans le conteneur ; Compose publie `127.0.0.1:8080` par défaut. En direct, utilisez `--host 127.0.0.1` ou protégez l'accès réseau.
-- Le trafic est en HTTP non chiffré ; le jeton et les vérifications Host/Origin protègent l'accès applicatif, pas le réseau.
-- Vérification du `Host` et de l’`Origin`.
-- Jeton aléatoire par processus, comparaison à temps constant.
-- CSP stricte : `default-src 'self'`, `script-src 'self'`, `style-src 'self'`, `connect-src 'self'`, `frame-ancestors 'none'`.
-- Aucun CORS, aucun CDN, aucune police ou image distante, aucune télémétrie.
-- Aucun endpoint d’upload, aucun champ de fichier, aucune pièce d’identité.
-- Le mot de passe SMTP n’est jamais écrit dans `state.json`, les logs ou une réponse.
-- `state.json` est en `0600` via `fdb.save()`. L’UI applique un `umask` restrictif et sécurise `outbox/` quand le système le permet.
-- Les pages HTML n’utilisent jamais `innerHTML` avec des données API.
-- Les liens externes sont validés `http(s)` et ouverts avec `noopener noreferrer`.
-- Les erreurs du CLI sont traduites quand elles sont connues ; le message brut reste dans `detail`.
+- The container listens on `0.0.0.0:8080`. Compose publishes `127.0.0.1:8080` by default. When running directly, use `--host 127.0.0.1` or restrict network access.
+- HTTP traffic is unencrypted. Keep the token and access URL private.
+- The server checks the `Host` and `Origin` headers.
+- The Flask server compares the access token in constant time.
+- The content security policy includes `default-src 'self'`, `script-src 'self'`, `style-src 'self'`, `connect-src 'self'` and `frame-ancestors 'none'`.
+- The UI uses no CORS, CDNs, remote fonts, remote images or telemetry.
+- There are no file upload endpoints, file input fields or requests for ID documents.
+- SMTP passwords never appear in `state.json`, logs or responses.
+- `fdb.save()` sets `0600` permissions on `state.json`. The UI uses a restrictive `umask` and restricts access to `outbox/` where supported.
+- The UI never inserts API data with `innerHTML`.
+- External web links use HTTP or HTTPS and open with `noopener noreferrer`.
+- The UI translates recognised CLI errors. The original message remains in `detail`.
 
-## Réseau
+## Network activity
 
-| Action | Déclencheur | Données |
+| Action | Trigger | Data |
 |---|---|---|
-| Registre public de Californie | Bouton explicite | Aucune donnée personnelle |
-| SMTP | Bouton explicite + confirmation | Les lettres, vers le fournisseur et les courtiers |
-| IMAP | Bouton explicite + confirmation | Identifiants de connexion, lecture seule de la boîte |
-| `mailto:` / Gmail | Clic utilisateur | La lettre, vers le client mail ou Google |
-| Formulaire courtier / régulateur | Clic utilisateur | Navigation navigateur |
+| California public registry | Manual refresh or scheduled routine | No personal data |
+| SMTP | Send button and confirmation | Letters go to the provider and brokers |
+| IMAP | Read button and confirmation | Login credentials and read-only mailbox access |
+| `mailto:` or Gmail | User click | Letter goes to the mail client or Google |
+| Broker form or regulator | User click | Browser opens the site |
 
-En mode `--offline`, les deux premières actions sont désactivées. Le reste de l’interface (liste livrée, génération, copie, `mailto`) continue de fonctionner.
+Offline mode disables registry refreshes, SMTP and IMAP. The bundled list, draft generation, copying and `mailto:` still work.
 
-## Limites connues
+## Known limitations
 
-- Le CLI ne conserve pas le texte brut des réponses : l’interface affiche les types de réponses (`answers`) et le journal (`log`), pas la correspondance complète.
-- Une demande envoyée uniquement par formulaire n’a pas d’adresse e-mail : elle ne peut pas recevoir de relance par e-mail. Après le délai de silence, l’interface prépare une plainte manuelle avec l’autorité compétente.
-- Les échéances de relance et de mise en demeure sont calculées à la rédaction, pas à l’envoi. L’interface affiche un avertissement lorsqu’un suivi est encore dans la file.
-- « Tout marquer comme envoyé » reproduit `sent all` et vide aussi la file des réponses/relances ; l’interface demande une confirmation distincte.
-- Le champ `draft` contient un chemin absolu écrit par le CLI. L’interface ne l’utilise pas pour lire ou envoyer une lettre.
-- Les sauvegardes sont des copies locales non chiffrées de `state.json`. Pour restaurer, arrêtez l’interface et copiez le fichier choisi vers `state.json`.
-- L’IMAP est en lecture seule : aucun message n’est déplacé, marqué lu ou supprimé par l’interface.
+- The CLI discards the original reply text. The UI shows reply types (`answers`) and the event log (`log`).
+- Form-only requests without an email address cannot receive email reminders. After the waiting period, the UI provides instructions for a manual complaint to the regulator.
+- Reminder and final notice deadlines start when the draft is written. The UI warns you if a follow-up is still queued.
+- **Mark all as sent** runs the equivalent of `sent all`. It also clears queued replies and reminders. The UI asks for separate confirmation.
+- The UI does not use the absolute path in `draft` to read or send letters.
+- Backups are unencrypted local copies of `state.json`. To restore one, stop the UI and copy the chosen backup to `state.json`.
+- IMAP access is read-only. The UI never moves, marks as read or deletes messages.
 
 ## Tests
 
@@ -166,4 +166,4 @@ python -m unittest -v test_fdb_ui
 python -m unittest -v
 ```
 
-Les tests utilisent des dossiers temporaires, des courtiers fictifs et des serveurs SMTP simulés. Aucun message réel n’est envoyé et aucun registre n’est téléchargé.
+Tests use temporary directories, fictional brokers and mock SMTP servers. They send no real messages and download no registries.
